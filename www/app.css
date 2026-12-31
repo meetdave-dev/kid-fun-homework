@@ -57,3 +57,11 @@ button.big{font-size:22px;padding:16px 26px}
 @media(max-width:560px){.meter{gap:2px}.meter i{width:10px;height:13px}}
 @media(max-width:560px) and (max-height:760px){.keys{gap:5px;padding:8px}.keys button{min-height:44px}.stage .wrap{gap:8px;padding-block:8px}.tray{min-height:60px;padding:8px}.tray span{height:44px}.fight .boss{height:76px}.stage .fight .dragon{height:56px}}
 button.google{display:inline-flex;gap:12px;align-items:center;background:#fff;color:#1f1f1f}button.google svg{flex:none}
+/* Celebrations */
+.stage{position:relative;overflow:hidden}.stage p.cheer{font-size:clamp(20px,3vw,30px);font-weight:800;line-height:1.25}
+.sparks{position:absolute;inset:0;pointer-events:none;overflow:hidden}.sparks i{position:absolute;width:14px;height:18px;border-radius:3px 3px 9px 9px;border:2px solid var(--dark)}
+@media(prefers-reduced-motion:no-preference){
+.sparks i{animation:fly 1.5s cubic-bezier(.15,.7,.4,1) both}@keyframes fly{0%{transform:scale(0)}15%{opacity:1}60%{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:1}100%{transform:translate(calc(var(--x)*1.1),calc(var(--y) + 240px)) rotate(calc(var(--r)*1.6));opacity:0}}
+.yay .tray span{animation:bounce .5s calc(var(--i)*.05s) both}@keyframes bounce{35%{transform:translateY(-16px) rotate(-6deg)}65%{transform:translateY(3px)}}
+.yay .cheer{animation:pop .45s both}@keyframes pop{from{transform:scale(.4)}60%{transform:scale(1.15)}}
+.stage.yay .dragon{animation:hop .45s 2}@keyframes hop{45%{transform:translateY(-18px) rotate(-4deg)}}}

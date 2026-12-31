@@ -167,7 +167,7 @@ const screens = {
       ${r.mode === 'boss' ? `<div class="fight"><div>${pic(player, r.ok && !r.failed)}${meter(r.shield, 3, 'Your shields')}</div><div>${boss(r.boss, r.ok && !r.failed)}${meter(Math.max(0, r.hearts), r.max, 'Boss hearts')}</div></div>` : pic(player, r.ok)}${r.mode === 'fuel' ? `<div class="fuel"><i style="width:${100 * tower(player).energy / T.MAX_ENERGY}%"></i></div>` : ''}<div class="row" style="justify-content:center"><button class="go" data-act="say">Hear word</button><button data-act="slow">Slowly</button>${s ? '<button data-act="sentence">Sentence</button>' : ''}</div>
       ${s ? `<p>${esc(s)}</p>` : ''}${speech.available || recorded(x) ? '' : '<p>This browser has no voice. Ask someone to read the words aloud.</p>'}
       <div class="tray" id="tray">${shown}</div>
-      <p role="status">${r.miss ? `You wrote <strong>${esc(r.miss)}</strong>. Study the underlined letters.` : esc(r.msg)}</p>
+      <p role="status" class="${r.ok ? 'cheer' : ''}">${r.miss ? `You wrote <strong>${esc(r.miss)}</strong>. Study the underlined letters.` : esc(r.msg)}</p>
       ${r.miss ? '<button class="go" data-act="retry">Hide it and try again</button>' : r.ok ? '<button class="go" data-act="next">Next word</button>' : ''}</div></section>
       ${r.miss || r.ok ? '' : `<section class="keys">${['qwertyuiop', 'asdfghjkl'].map(k => `<div>${[...k].map(key).join('')}</div>`).join('')}
       <div>${[..."zxcvbnm'-"].map(key).join('')}</div><div><button class="wide" data-key="Backspace">Delete</button>${/ /.test(x.w) ? '<button class="wide" data-key=" ">Space</button>' : ''}<button class="wide go" data-key="Enter">Check</button></div></section>`}`;
@@ -196,7 +196,19 @@ const screens = {
       ${store.lasting ? '' : '<p class="bad">This browser is blocking storage, so progress will be lost when the app closes.</p>'}</div>`;
   }
 };
-function tray() { return [...round.typed].map((c, i, a) => `<span class="${i === a.length - 1 ? 'new' : ''}">${esc(c === ' ' ? '\u00a0' : c)}</span>`).join('') + (round.ok ? '' : '<span class="cur"></span>'); }
+const CHEERS = ['Roarsome!', 'Nailed it!', 'Red-hot spelling!', 'You crushed it!', 'Perfect!', 'Legendary!', 'Flawless!', 'On fire!'];
+const cheer = r => r.streak > 2 ? `${r.streak} in a row! ${CHEERS[r.i % CHEERS.length]}` : CHEERS[Math.floor(Math.random() * CHEERS.length)];
+// Letters bounce, the dragon hops and sparks fly. A first try gets the biggest show, and streaks get bigger still.
+function celebrate(size) {
+  const box = document.querySelector('.stage, .hero'); if (!box) return;
+  box.classList.add('yay');
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const from = (document.getElementById('tray') || box).getBoundingClientRect(), at = box.getBoundingClientRect(), sky = document.createElement('div'), colors = ['#35d6c0', '#ffd34d', '#ff4f9a', '#fff1dc', '#e8452f'];
+  sky.className = 'sparks'; sky.setAttribute('aria-hidden', 'true');
+  sky.innerHTML = Array.from({ length: size }, (_, i) => { const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 260; return `<i style="--x:${Math.cos(a) * d * 1.5 | 0}px;--y:${Math.sin(a) * d * .7 - 130 | 0}px;--r:${Math.random() * 900 - 450 | 0}deg;left:${from.left - at.left + from.width * (.3 + Math.random() * .4) | 0}px;top:${from.top - at.top + from.height / 2 | 0}px;background:${colors[i % 5]};animation-delay:${Math.random() * .15}s"></i>`; }).join('');
+  sky.addEventListener('animationend', e => e.target.remove()); box.append(sky);
+}
+function tray() { return [...round.typed].map((c, i, a) => `<span style="--i:${i}" class="${i === a.length - 1 ? 'new' : ''}">${esc(c === ' ' ? '\u00a0' : c)}</span>`).join('') + (round.ok ? '' : '<span class="cur"></span>'); }
 function draw(top) {
   game?.stop(); game = null; const y = scrollY; app.innerHTML = screens[view](); scrollTo(0, top ? 0 : y);
   if (view === 'tower') runTower();
@@ -225,7 +237,7 @@ function go(v) { view = v; note = ''; arm = ''; if (v !== 'round') speech.stop()
 
 function begin(words, mode, extra) {
   if (!words.length) return;
-  round = { stage: stageOf(spelled(player)), words, mode, i: 0, typed: '', msg: '', miss: '', ok: false, failed: false, results: [], ...extra };
+  round = { stage: stageOf(spelled(player)), words, mode, i: 0, typed: '', msg: '', miss: '', ok: false, failed: false, results: [], streak: 0, ...extra };
   go('round'); say();
   speech.prepare(words.flatMap(x => [recorded(x), recordedSentence(x)]).filter(Boolean));
 }
@@ -246,10 +258,14 @@ function mark(right) {
 function next() {
   Object.assign(round, { i: round.i + 1, typed: '', msg: '', miss: '', ok: false, failed: false });
   if (round.mode === 'boss' && (round.hearts <= 0 || round.shield <= 0)) {
-    if (round.hearts <= 0) { const s = tower(player); s.cleared = round.boss + 1; s.gems += 10; s.energy = T.MAX_ENERGY; sfx('win'); save(); }
-    return go('bossend');
+    if (round.hearts <= 0) { const s = tower(player); s.cleared = round.boss + 1; s.gems += 10; s.energy = T.MAX_ENERGY; save(); }
+    go('bossend'); if (round.hearts <= 0) { sfx('fanfare'); celebrate(80); } return;
   }
-  if (round.i >= round.words.length) return go(round.mode === 'fuel' ? 'tower' : 'done');
+  if (round.i >= round.words.length) {
+    go(round.mode === 'fuel' ? 'tower' : 'done');
+    if (view === 'done' && (round.results.every(x => x.right) || stageOf(spelled(player)) > round.stage)) { sfx('fanfare'); celebrate(80); }
+    return;
+  }
   draw(true); say();
 }
 function press(k) {
@@ -260,13 +276,15 @@ function press(k) {
     if (!r.typed.trim()) return;
     const right = E.isRight(r.words[r.i].w, r.typed);
     if (r.mode === 'test') { mark(right); return next(); }
-    if (!r.failed) mark(right);
+    if (!r.failed) { mark(right); r.streak = right ? r.streak + 1 : 0; }
     if (right) {
       r.ok = true; if (r.failed && r.mode === 'fuel') { T.addEnergy(tower(player), 3); save(); r.gain = ' +3 energy.'; }
-      r.msg = (r.failed ? 'You got it. This word comes back tomorrow.' : 'Right, first try!') + (r.failed && r.mode === 'boss' ? '' : r.gain);
+      r.msg = (r.failed ? 'You got it! Way to stick with it. This word comes back tomorrow.' : cheer(r)) + (r.failed && r.mode === 'boss' ? '' : r.gain);
     }
     else { r.failed = true; r.miss = r.typed; }
-    return draw(true);
+    draw(true);
+    if (right) { r.failed ? sfx('retry') : sfx('right', Math.min(r.streak - 1, 7)); celebrate(r.failed ? 14 : Math.min(26 + r.streak * 6, 70)); }
+    return;
   }
   if (k === 'Backspace') r.typed = r.typed.slice(0, -1);
   else if (/^[\p{L}' -]$/u.test(k) && r.typed.length < 40) r.typed += k.toLowerCase();

@@ -11,6 +11,9 @@ Spelling practice for iPad. Plain HTML, CSS and JavaScript with no build step.
 `www/audio` holds a recording of every built-in word and sentence, made with the open-source Kokoro voice `am_michael`.
 After changing `words.json`, run `tools/record_voice.py` (`--only word,word` for a few). School words use the iPad's voice.
 
+## How it fits together
+![Diagram of publishing, the app and Firebase](docs/architecture.png)
+
 ## Website
 Each push to `main` runs the tests and publishes `www` with GitHub Pages. Players sign in with Google (`cloud.js`), and Firestore rules in the Firebase console decide which accounts may save.
 Each account has one document, `players/{uid}`. `sync.js` merges copies from different devices, and the app keeps working offline.

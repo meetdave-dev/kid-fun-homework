@@ -68,9 +68,12 @@ export const speech = {
   stop() { turn++; player.pause(); synth?.cancel(); }
 };
 // Small game sounds, made on the spot. Start, end (Hz), seconds.
-const NOTES = { jump: [300, 520, .1], flap: [220, 420, .12], land: [150, 90, .06], gem: [900, 1500, .14], spring: [250, 900, .22], camp: [520, 1040, .35], hit: [500, 90, .3], hurt: [160, 60, .35], win: [440, 1320, .6] };
+const NOTES = { jump: [300, 520, .1], flap: [220, 420, .12], land: [150, 90, .06], gem: [900, 1500, .14], spring: [250, 900, .22], camp: [520, 1040, .35], hit: [500, 90, .3], hurt: [160, 60, .35] };
+// Little tunes: notes in Hz, played one after another
+const TUNES = { right: [523, 659, 784, 1047], retry: [440, 554, 659], fanfare: [523, 523, 659, 784, 659, 784, 1047, 1319] };
 let audio;
-export function sfx(name) {
+export function sfx(name, lift = 0) { // lift raises the tune by that many half steps
+  if (TUNES[name]) return tune(TUNES[name].map(f => f * 2 ** (lift / 12)));
   const n = NOTES[name]; if (!n) return;
   try {
     audio ||= new (globalThis.AudioContext || globalThis.webkitAudioContext)(); audio.resume();
@@ -78,6 +81,19 @@ export function sfx(name) {
     o.type = 'triangle'; o.frequency.setValueAtTime(n[0], t); o.frequency.exponentialRampToValueAtTime(n[1], t + n[2]);
     v.gain.setValueAtTime(.09, t); v.gain.exponentialRampToValueAtTime(.001, t + n[2]);
     o.connect(v).connect(audio.destination); o.start(t); o.stop(t + n[2]);
+  } catch { }
+}
+function tune(notes) {
+  try {
+    audio ||= new (globalThis.AudioContext || globalThis.webkitAudioContext)(); audio.resume();
+    notes.forEach((f, i) => {
+      const last = i === notes.length - 1, t = audio.currentTime + .02 + i * .085, len = last ? .5 : .18;
+      for (const [k, loud] of [[1, .13], [2, .04]]) { // a second, softer note above gives it a bell sound
+        const o = audio.createOscillator(), v = audio.createGain(); o.type = k === 1 ? 'triangle' : 'sine'; o.frequency.value = f * k;
+        v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(loud, t + .012); v.gain.exponentialRampToValueAtTime(.0001, t + len);
+        o.connect(v).connect(audio.destination); o.start(t); o.stop(t + len);
+      }
+    });
   } catch { }
 }
 if (speech.available) synth.getVoices();
