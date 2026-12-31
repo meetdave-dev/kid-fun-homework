@@ -106,6 +106,7 @@ test('two devices merge without losing anything', () => {
 test('the first boss can always be beaten by fixing misses, and three words buy a long climb', () => {
   assert(T.bossHearts(0) < T.SHIELDS); assert(T.FIXED * T.FUEL_WORDS >= 20); assert(T.fuelFor(true, false) * T.FUEL_WORDS >= 36);
 });
+import * as G from '../www/js/swag.js';
 import * as D from '../www/js/wardrobe.js';
 test('each boss unlocks one more prize, and the newest outfit wins when devices merge', () => {
   assert.equal(new Set(D.REWARDS.map(r => r.id)).size, D.REWARDS.length); assert.deepEqual([D.owned(0).length, D.owned(2).length, D.owned(999).length], [0, 2, D.REWARDS.length]);
@@ -116,7 +117,7 @@ test('weeks start on Monday, and the super boss pays out once a week even after 
   assert.equal(E.weekStart('2026-12-31'), '2026-12-28'); assert.equal(E.weekStart('2027-01-03'), '2026-12-28'); assert.equal(E.weekStart('2027-01-04'), '2027-01-04');
   assert.equal(E.weekNumber('2027-01-04') - E.weekNumber('2027-01-03'), 1); assert.equal(E.weekCount({ '2026-12-27': 9, '2026-12-28': 3, '2026-12-31': 4 }, '2026-12-31'), 7); assert.equal(E.weekCount(undefined, '2026-12-31'), 0);
   const won = { ...T.newTower(), supers: ['2026-12-28'], gems: T.SUPER_GEMS }, m = S.merge(side({ player: { tower: won, counts: { '2026-12-31': 5 } } }), side({ player: { tower: structuredClone(won), counts: { '2026-12-31': 8 } } }));
-  assert.deepEqual([m.player.tower.supers.length, m.player.tower.gems, m.player.counts['2026-12-31']], [1, T.SUPER_GEMS, 8]);
+  assert.deepEqual([m.player.tower.supers.length, m.player.tower.gems, m.player.counts['2026-12-31']], [1, T.SUPER_GEMS + 8, 8]);
   const old = T.newTower(); delete old.supers; assert.deepEqual(S.merge(side({ player: { tower: old } }), side({ player: { tower: old } })).player.tower.supers, []);
   assert.equal(D.owned(1, 2).length, 3); assert.equal(new Set([...D.REWARDS, ...D.SUPER].map(r => r.id)).size, D.REWARDS.length + D.SUPER.length);
 });
@@ -125,4 +126,13 @@ test('a half push on the thumbstick moves slower than a full push, both ways', (
     const run = input => { const t = make(), x = t.x; for (let i = 0; i < 24; i++) t.step(1 / 120, input); return t.x - x; };
     const full = run({ right: 1 }), half = run({ right: .5 }); assert(half > 0 && half < full * .7); assert.equal(run({ right: true }), full); assert(run({ left: .5 }) < 0);
   }
+});
+test('the swag shop: every piece is sound, costs come off once, and purchases survive a merge', () => {
+  const all = [...D.REWARDS, ...D.SUPER, ...G.SHOP]; assert.equal(new Set(all.map(r => r.id)).size, all.length); assert(G.SHOP.filter(r => /scarf/i.test(r.name)).length >= 2);
+  for (const r of G.SHOP) { assert(D.SLOTS.includes(r.slot) && r.cost > 0 && (r.slot === 'skin' ? r.colors.length === 4 : r.art && !/NaN|undefined/.test(r.art)), r.id); assert.equal(D.reward(r.id), r); }
+  for (const s of G.SETS) { assert(s.items.length >= 3, s.id); assert.equal(new Set(s.items.map(r => r.slot)).size, s.items.length, s.id); }
+  const cost = id => D.reward(id).cost, base = { ...T.newTower(), cleared: 4, got: [1, 2, 3] };
+  const a = side({ player: { counts: { '2026-12-30': 6 }, tower: { ...base, swag: ['tailbow', 'bunny'] } } }), b = side({ player: { counts: { '2026-12-31': 5 }, tower: { ...base, swag: ['bunny'] } } });
+  const m = S.merge(a, b); assert.deepEqual(m.player.tower.swag, ['bunny', 'tailbow']); assert.equal(m.player.tower.gems, 3 + 40 + 11 - cost('bunny') - cost('tailbow')); assert.deepEqual(S.merge(b, a).player.tower.swag, m.player.tower.swag);
+  assert.equal(D.owned(1, 0, ['bunny']).length, 2); assert(D.SLOTS.length === 5);
 });

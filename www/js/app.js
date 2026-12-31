@@ -1,4 +1,6 @@
 import * as E from './engine.js';
+import { room } from './shop-art.js';
+import { SHOP, SETS } from './swag.js';
 import { REWARDS, SUPER, reward, owned } from './wardrobe.js';
 import { KINDS, STAGES, stageOf, dragon } from './dragon.js';
 import * as T from './tower.js';
@@ -79,7 +81,38 @@ const week = p => E.weekCount(p.counts, E.dayKey());
 const superName = () => T.SUPERS[E.weekNumber(E.dayKey()) % T.SUPERS.length];
 const superBeaten = p => (tower(p).supers || []).includes(E.weekStart(E.dayKey()));
 const superReady = p => week(p) >= T.WEEK_GOAL && !superBeaten(p);
-const outfits = p => owned(tower(p).cleared, (tower(p).supers || []).length);
+const outfits = p => owned(tower(p).cleared, (tower(p).supers || []).length, tower(p).swag);
+// Fizzwick's Swag Shop: tap anything to try it on. Things you own stay on. Things you don't show a price.
+let shop = { tab: 'sets', trial: '', line: '' };
+const TABS = [['sets', 'Costumes'], ['hat', 'Hats'], ['face', 'Faces'], ['neck', 'Scarves'], ['tail', 'Tails'], ['skin', 'Scales']];
+const HELLO = ['Welcome in! I promise not to eat the scarves.', 'Darling! Those scales! Let\'s find you a hat.', 'Four hands, six pockets, one tailor. What are we wearing?', 'Try on anything. Mirrors are free!'];
+const OOH = ['Oh, that is SO you.', 'I got goosebumps. Moth bumps.', 'Give us a twirl! Tap your dragon.', 'The bosses will be jealous.', 'Stylish AND fireproof.', 'I stitched that one with all four hands.', 'Yes. Yes! YES!', 'Hmm... bold. I love it.'];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const setOf = id => id.startsWith('set:') && SETS.find(s => s.id === id.slice(4));
+const pieces = id => !id ? [] : setOf(id)?.items || [reward(id)];
+const wearing = (p, id) => ({ ...p.wear, ...Object.fromEntries(pieces(id).map(r => [r.slot, r.id])) });
+const onNow = (p, id) => pieces(id).every(r => p.wear?.[r.slot] === r.id);
+const missing = (p, id) => pieces(id).filter(r => !outfits(p).includes(r));
+const price = list => list.reduce((n, r) => n + (r.cost || 0), 0);
+const bossNeeded = r => REWARDS.includes(r) ? `Beat boss ${REWARDS.indexOf(r) + 1}` : SUPER.includes(r) ? `Beat super boss ${SUPER.indexOf(r) + 1}` : '';
+const gemsText = n => `${n} ${n === 1 ? 'gem' : 'gems'}`;
+function tag(p, id) { const need = missing(p, id); return onNow(p, id) ? 'Wearing' : !need.length ? 'Yours' : bossNeeded(need[0]) || gemsText(price(need)); }
+function rack(p) {
+  const list = shop.tab === 'sets' ? SETS.map(s => ({ id: `set:${s.id}`, name: s.name, art: dragon(kind(p), 3, false, wearing({}, `set:${s.id}`)) })) : [...SHOP, ...REWARDS, ...SUPER].filter(r => r.slot === shop.tab).map(r => ({ id: r.id, name: r.name, art: item(r) }));
+  return list.map(x => `<button class="pick ${missing(p, x.id).length ? '' : 'mine'} ${shop.trial === x.id ? 'trying' : ''}" data-act="try" data-id="${x.id}" aria-pressed="${shop.trial ? shop.trial === x.id : onNow(p, x.id)}">${x.art}<b>${x.name}</b><span>${tag(p, x.id)}</span></button>`).join('');
+}
+function deal(p) {
+  const need = missing(p, shop.trial), cost = price(need), have = tower(p).gems, boss = need.map(bossNeeded).find(Boolean), name = setOf(shop.trial) ? `the ${setOf(shop.trial).name} costume` : pieces(shop.trial)[0]?.name;
+  if (!shop.trial) return Object.values(p.wear || {}).some(Boolean) ? '<button data-act="bare">Take everything off</button>' : '<span>Tap something to try it on.</span>';
+  if (boss) return `<span><b>${boss}</b> to win ${name}.</span>`;
+  return have >= cost ? `<button class="go" data-act="buy">Buy ${name} for ${gemsText(cost)}</button>` : `<span><b>${gemsText(cost - have)} to go</b> for ${name}. Spell a new word for 1 gem, beat a boss for 10.</span>`;
+}
+function restock() { // redraws the shop but keeps the rack where it was scrolled
+  const p = player, at = id => document.getElementById(id); if (view !== 'swag') return;
+  const model = document.querySelector('.model'), holder = document.createElement('div'); holder.innerHTML = room(dragon(kind(p), stageOf(spelled(p)), false, wearing(p, shop.trial))); model.replaceWith(holder.querySelector('.model'));
+  const focus = document.activeElement?.dataset?.id; at('rack').innerHTML = rack(p); if (focus) [...at('rack').children].find(b => b.dataset.id === focus)?.focus({ preventScroll: true });
+  at('deal').innerHTML = deal(p); at('purse').textContent = gemsText(tower(p).gems); at('says').textContent = shop.line;
+}
 function superCard(p) {
   const n = week(p), left = T.WEEK_GOAL - n, near = n >= T.WEEK_OMEN;
   if (superBeaten(p)) return `<div class="hunt"><b>You beat ${superName()} this week!</b><span>A new super boss arrives on Monday.</span></div>`;
@@ -102,7 +135,7 @@ const spelled = p => Object.values(p.progress).filter(x => x.right > 0).length;
 const kind = p => p.dragon || KINDS[Math.max(0, data.players.indexOf(p)) * 2 % KINDS.length][0];
 const kindOptions = sel => KINDS.map(k => `<option value="${k[0]}" ${k[0] === sel ? 'selected' : ''}>${k[1]}</option>`).join('');
 const pic = (p, fire) => dragon(kind(p), stageOf(spelled(p)), fire && T.FLAMES[tower(p).flame][1], p.wear);
-const item = r => r.colors ? dragon(kind(player), 3, false, { skin: r.id }) : `<svg viewBox="-66 -56 132 112" aria-hidden="true">${r.art}</svg>`;
+const item = r => r.colors ? dragon(kind(player), 3, false, { skin: r.id }) : `<svg viewBox="${/helm$/.test(r.id) && r.slot === 'hat' && r.id !== 'knighthelm' ? '-52 -46 144 144' : { hat: '-62 -66 124 90', face: '-48 -40 96 80', neck: '-54 -54 108 122', tail: '-44 -74 100 130' }[r.slot]}" aria-hidden="true">${r.art}</svg>`;
 const lower = r => r.name[0].toLowerCase() + r.name.slice(1), prize = r => `${r.colors ? '' : /s$/.test(r.name) ? 'some ' : 'a '}${lower(r)}`;
 const tower = p => p.tower ||= T.newTower();
 let climb = null, game = null; // the climb in progress, and the running canvas
@@ -143,7 +176,7 @@ const screens = {
       ${superCard(p)}
       <div><button class="go big" data-act="climb">${tower(p).best ? `${T.goesDown(tower(p).cleared) ? 'Dive down' : 'Climb'} Dragon Tower: floor ${tower(p).camp}` : 'Climb Dragon Tower'}</button></div>
       <p>${due ? `${due} ${due === 1 ? 'word is' : 'words are'} ready to review.` : 'Nothing to review right now. Pick a list below.'}</p>
-      <div class="row">${due ? '<button data-act="review">Review words</button>' : ''}<button data-act="den">Dragon den</button><button data-act="manage">Word lists</button><button data-act="signout">Sign out</button></div>${acct ? `<p id="sync" class="hint" role="status">${esc(acct.status)}</p>` : ''}
+      <div class="row">${due ? '<button data-act="review">Review words</button>' : ''}<button data-act="swag">Swag Shop</button><button data-act="den">Dragon den</button><button data-act="manage">Word lists</button><button data-act="signout">Sign out</button></div>${acct ? `<p id="sync" class="hint" role="status">${esc(acct.status)}</p>` : ''}
       <div class="week">${week.map(k => `<span class="${p.days.includes(k) ? 'on' : ''}" role="img" aria-label="${name(k)}: ${p.days.includes(k) ? 'practiced' : 'no practice'}">${name(k)[0]}</span>`).join('')}</div></div>${pic(p)}</div></section>
       <div class="wrap stack">${[['School lists', schoolLists(p)], ['Sound-alikes and mix-ups', bank.shared], [`${level(p).name} words`, level(p).lists]].filter(([, x]) => x.length).map(([title, group]) => `<h2>${title}</h2><div class="grid">${group.map(g => allLists(p).find(l => l.id === g.id)).map(l => { const m = E.mastered(l.words, p.progress); return `<article class="card"><h3>${esc(l.title)}</h3><p class="hint">${esc(l.tip || 'School list')}</p>
       <div class="bar"><i style="width:${100 * m / l.words.length}%"></i></div><p class="hint">${m} of ${l.words.length} mastered</p>
@@ -155,8 +188,13 @@ const screens = {
     return `<section class="hero scene">${peaks}<div class="wrap duo"><div class="stack"><h1>Dragon den</h1><p>Your dragon grows each time you spell a new word right. You have ${n} so far.</p><label>Dragon name<input id="dname" data-dname="${p.id}" maxlength="20" value="${esc(dname(p))}"></label><div><button class="go" data-act="home">Done</button></div></div>${pic(p)}</div></section>
       <div class="wrap stack"><h2>Choose your dragon</h2><div class="grid small">${KINDS.map(k => `<button class="pick" data-act="kind" data-id="${k[0]}" aria-pressed="${k[0] === kind(p)}">${dragon(k[0], Math.max(st, 3))}${k[1]}</button>`).join('')}</div>
       <h2>Fire</h2><p>You have ${tower(p).gems} gems from Dragon Tower.</p><div class="grid small">${T.FLAMES.map(([t, c, cost], i) => { const has = tower(p).flames.includes(i); return `<button class="pick" data-act="flame" data-id="${i}" aria-pressed="${tower(p).flame === i}" ${has || tower(p).gems >= cost ? '' : 'disabled'}><svg viewBox="0 0 100 60" aria-hidden="true"><path d="M4 30Q40 -8 96 6Q76 24 94 52Q40 62 4 30Z" fill="#fff1dc"/><path d="M8 30Q40 8 76 16Q64 28 74 44Q40 50 8 30Z" fill="${c}"/></svg>${t}<br>${has ? (tower(p).flame === i ? 'In use' : 'Yours') : `${cost} gems`}</button>`; }).join('')}</div>
-      <h2>Wardrobe</h2><p>${outfits(p).length} of ${REWARDS.length + SUPER.length} unlocked. Every boss you beat unlocks another one. Tap something to put it on or take it off.</p><div class="grid small">${[...REWARDS, ...SUPER].map((r, i) => outfits(p).includes(r) ? `<button class="pick" data-act="wear" data-id="${r.id}" aria-pressed="${p.wear?.[r.slot] === r.id}">${item(r)}${r.name}</button>` : `<div class="card grow later locked">${item(r)}<p class="hint">${i < REWARDS.length ? `Boss ${i + 1}` : `Super boss ${i - REWARDS.length + 1}`}</p></div>`).join('')}</div>
+      <h2>Swag</h2><p>${outfits(p).length} of ${REWARDS.length + SUPER.length + SHOP.length} pieces collected. Buy them with gems or win them from bosses.</p><div><button class="go big" data-act="swag">Visit the Swag Shop</button></div>
       <h2>How it grows</h2><div class="grid small">${STAGES.map(([need, t], i) => `<div class="card grow ${i > st ? 'later' : ''}">${dragon(kind(p), i, false, p.wear)}<h3>${t}</h3><p class="hint">${i === st ? 'Now' : i < st ? 'Reached' : `${need} words`}</p></div>`).join('')}</div></div>`;
+  },
+  swag() {
+    const p = player;
+    return `<section class="swag"><div class="room">${room(dragon(kind(p), stageOf(spelled(p)), false, wearing(p, shop.trial)))}<div class="shoptop"><button data-act="home">Leave</button><p id="says" role="status">${shop.line}</p><strong id="purse">${gemsText(tower(p).gems)}</strong></div><div class="deal" id="deal">${deal(p)}</div></div>
+      <div class="racks"><h1 class="sr">Fizzwick's Swag Shop</h1><div class="tabs">${TABS.map(([id, name]) => `<button data-act="tab" data-id="${id}" aria-pressed="${shop.tab === id}">${name}</button>`).join('')}</div><div class="rack" id="rack">${rack(p)}</div></div></section>`;
   },
   tower() {
     return `<section class="tower"><canvas id="sky" role="img" aria-label="Dragon Tower game"></canvas>
@@ -223,7 +261,7 @@ const CHEERS = ['Roarsome!', 'Nailed it!', 'Red-hot spelling!', 'You crushed it!
 const cheer = r => r.streak > 2 ? `${r.streak} in a row! ${CHEERS[r.i % CHEERS.length]}` : CHEERS[Math.floor(Math.random() * CHEERS.length)];
 // Letters bounce, the dragon hops and sparks fly. A first try gets the biggest show, and streaks get bigger still.
 function celebrate(size) {
-  const box = document.querySelector('.stage, .hero'); if (!box) return;
+  const box = document.querySelector('.stage, .hero, .room'); if (!box) return;
   box.classList.add('yay');
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   const from = (document.getElementById('tray') || box).getBoundingClientRect(), at = box.getBoundingClientRect(), sky = document.createElement('div'), colors = ['#35d6c0', '#ffd34d', '#ff4f9a', '#fff1dc', '#e8452f'];
@@ -231,6 +269,7 @@ function celebrate(size) {
   sky.innerHTML = Array.from({ length: size }, (_, i) => { const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 260; return `<i style="--x:${Math.cos(a) * d * 1.5 | 0}px;--y:${Math.sin(a) * d * .7 - 130 | 0}px;--r:${Math.random() * 900 - 450 | 0}deg;left:${from.left - at.left + from.width * (.3 + Math.random() * .4) | 0}px;top:${from.top - at.top + from.height / 2 | 0}px;background:${colors[i % 5]};animation-delay:${Math.random() * .15}s"></i>`; }).join('');
   sky.addEventListener('animationend', e => e.target.remove()); box.append(sky);
 }
+function twirl() { const m = document.querySelector('.model'); if (!m) return; m.classList.remove('spin'); m.getBoundingClientRect(); m.classList.add('spin'); }
 function tray() { return [...round.typed].map((c, i, a) => `<span style="--i:${i}" class="${i === a.length - 1 ? 'new' : ''}">${esc(c === ' ' ? '\u00a0' : c)}</span>`).join('') + (round.ok ? '' : '<span class="cur"></span>'); }
 function draw(top) {
   game?.stop(); game = null; const y = scrollY; app.innerHTML = screens[view](); scrollTo(0, top ? 0 : y);
@@ -283,7 +322,7 @@ function mark(right) {
   (player.marks ||= {})[`${player.level}:${today}`] = Math.round(score(player) * 100) / 100;
   const tricky = round.tricky?.includes(k);
   if (E.credit(player.progress[k]) > worth) { // this word moved the score, so it counts toward the super boss
-    const n = week(player); (player.counts ||= {})[today] = (player.counts[today] || 0) + 1;
+    const n = week(player); (player.counts ||= {})[today] = (player.counts[today] || 0) + 1; tower(player).gems++;
     if (!superBeaten(player)) { if (n + 1 === T.WEEK_OMEN) omen = 'near'; if (n + 1 === T.WEEK_GOAL) omen = 'awake'; }
   }
   round.gain = '';
@@ -346,6 +385,19 @@ const acts = {
     }
     if (player) keep(); go(player ? 'home' : 'newme');
   }, den: () => go('den'), kind: i => { if (!player.dname || KINDS.some(k => k[1] === player.dname)) player.dname = ''; player.dragon = i; if (player.wear) player.wear = { ...player.wear, skin: '' }; save(); draw(); }, manage: () => go('manage'), quit: () => go(round.mode === 'fuel' ? 'tower' : round.mode === 'boss' || !round.results.length ? 'home' : 'done'),
+  swag: () => { shop = { tab: shop.tab, trial: '', line: pick(HELLO) }; go('swag'); },
+  tab: i => { shop.tab = i; shop.trial = ''; document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === i)); restock(); document.getElementById('rack').scrollTop = 0; },
+  try: i => {
+    if (missing(player, i).length) { shop.trial = shop.trial === i ? '' : i; if (shop.trial) shop.line = pick(OOH); sfx('land'); return restock(); }
+    const off = !shop.trial && onNow(player, i); player.wear = off ? { ...player.wear, ...Object.fromEntries(pieces(i).map(r => [r.slot, ''])) } : wearing(player, i);
+    shop.trial = ''; if (!off) shop.line = pick(OOH); sfx('gem'); save(); restock();
+  },
+  buy: () => {
+    const need = missing(player, shop.trial), cost = price(need), s = tower(player); if (!need.length || need.some(r => !r.cost) || s.gems < cost) return;
+    s.gems -= cost; s.swag = [...(s.swag || []), ...need.map(r => r.id)]; player.wear = wearing(player, shop.trial); shop.line = setOf(shop.trial) ? 'The WHOLE costume! I may cry on the fabric.' : 'Sold! It looks better on you than on the rack.'; shop.trial = ''; save(); restock(); sfx('fanfare'); celebrate(50); twirl();
+  },
+  bare: () => { player.wear = {}; shop.line = 'The natural look. A classic.'; sfx('land'); save(); restock(); },
+  twirl: () => { twirl(); sfx('flap'); },
   wear: i => { const r = reward(i); if (!outfits(player).includes(r)) return; player.wear = { ...player.wear, [r.slot]: player.wear?.[r.slot] === i ? '' : i }; sfx('gem'); save(); draw(); },
   climb: () => go('tower'), leave: () => { save(); go('home'); },
   fuel: () => { save(); const words = towerWords(player, T.FUEL_WORDS); begin(words, 'fuel', { tricky: words.filter(x => T.isTricky(x.w, player.progress[E.id(x.w)])).map(x => E.id(x.w)) }); },

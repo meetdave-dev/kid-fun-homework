@@ -1,3 +1,4 @@
+import { SHOP } from './swag.js';
 // Prizes for beating bosses: one each, in this order. What a player owns follows from the bosses beaten, so nothing extra is saved.
 const ink = '#2b0d16', p = (d, fill, more = '') => `<path d="${d}" fill="${fill}" stroke="${ink}" stroke-width="3" stroke-linejoin="round" ${more}/>`, o = (x, y, r, fill, w = 3) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${ink}" stroke-width="${w}"/>`, l = (d, c, w = 4) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const star = (x, y, r, fill) => p('M' + Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .48 : r; return `${(x + q * Math.cos(a)).toFixed(1)} ${(y + q * Math.sin(a)).toFixed(1)}`; }).join('L') + 'Z', fill);
@@ -36,9 +37,10 @@ export const SUPER = [
   { id: 'fireeyes', slot: 'face', name: 'Burning eyes', art: [-12, 18].map(x => p(`M${x - 13} 4Q${x - 14} -10 ${x - 5} -13Q${x - 4} -22 ${x + 4} -27Q${x + 3} -17 ${x + 10} -12Q${x + 15} -4 ${x + 12} 4Q${x} 13 ${x - 13} 4Z`, '#ff5a1f') + o(x, -1, 5, '#ffe14d', 0)).join('') },
   { id: 'skull', slot: 'hat', name: 'Skull crown', art: p('M-34 4L-40 -30L-20 -14L-16 -38L0 -20L16 -38L20 -14L42 -30L36 4Q0 12 -34 4Z', '#8f89ad') + p('M-13 -8Q-13 -24 0 -24Q13 -24 13 -8L8 -4V4H-8V-4Z', '#fff1dc') + o(-5, -11, 3.5, ink, 0) + o(5, -11, 3.5, ink, 0) },
   { id: 'phantom', slot: 'skin', name: 'Phantom scales', colors: ['#cfe8ee', '#7fa3b8', '#3df0d0', '#f4fdff'] }];
-export const SLOTS = ['hat', 'face', 'neck', 'skin'];
-export const owned = (cleared, supers = 0) => [...REWARDS.slice(0, cleared), ...SUPER.slice(0, supers)];
-export const reward = id => [...REWARDS, ...SUPER].find(r => r.id === id);
+export const SLOTS = ['hat', 'face', 'neck', 'tail', 'skin'];
+export const owned = (cleared, supers = 0, swag = []) => [...REWARDS.slice(0, cleared), ...SUPER.slice(0, supers), ...SHOP.filter(r => swag.includes(r.id))];
+export const reward = id => [...REWARDS, ...SUPER, ...SHOP].find(r => r.id === id);
 export const palette = (kind, wear) => { const c = reward(wear?.skin)?.colors; return c ? [kind[0], kind[1], ...c] : kind; };
 // spots: where each piece goes on this picture, as [x, y, scale, turn]
-export const dress = (wear, spots) => ['neck', 'face', 'hat'].map(s => { const r = reward(wear?.[s]), [x, y, k, t] = spots[s]; return r?.slot === s ? `<g transform="translate(${x} ${y}) rotate(${t}) scale(${k})">${r.art}</g>` : ''; }).join('');
+export const dress = (wear, spots) => ['tail', 'neck', 'face', 'hat'].map(s => { const r = reward(wear?.[s]), [x, y, k, t] = spots[s]; return r?.slot === s && !r.back ? `<g transform="translate(${x} ${y}) rotate(${t}) scale(${k})">${r.art}</g>` : ''; }).join('');
+export const behind = (wear, [x, y, k, t]) => { const b = reward(wear?.neck)?.back; return b ? `<g transform="translate(${x} ${y}) rotate(${t}) scale(${k})">${b}</g>` : ''; };

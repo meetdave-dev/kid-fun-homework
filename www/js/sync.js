@@ -1,4 +1,5 @@
 // Merges two copies of one player's data, so work done on either device is kept. No screen or network code.
+import { spent } from './swag.js';
 import { FLAMES, SUPER_GEMS, newTower } from './tower.js';
 const union = (a = [], b = []) => [...new Set([...a, ...b])].sort((x, y) => x < y ? -1 : x > y ? 1 : 0);
 const tries = e => e.right + e.wrong;
@@ -6,12 +7,12 @@ const word = (a, b) => !a ? b : !b ? a : tries(b) > tries(a) || (tries(b) === tr
 const by = (a = {}, b = {}, pick) => Object.fromEntries(union(Object.keys(a), Object.keys(b)).map(k => [k, pick(Object.hasOwn(a, k) ? a[k] : undefined, Object.hasOwn(b, k) ? b[k] : undefined)]));
 export const SETTINGS = ['name', 'level', 'dragon', 'dname', 'wear'];
 
-function mergeTower(a, b) {
+function mergeTower(a, b, counts = {}) {
   if (!a || !b) return a || b;
-  const newer = (b.at || 0) > (a.at || 0) ? b : a, got = union(a.got, b.got), flames = union(a.flames, b.flames), cleared = Math.max(a.cleared, b.cleared), supers = union(a.supers, b.supers);
+  const newer = (b.at || 0) > (a.at || 0) ? b : a, got = union(a.got, b.got), flames = union(a.flames, b.flames), cleared = Math.max(a.cleared, b.cleared), supers = union(a.supers, b.supers), swag = union(a.swag, b.swag), words = Object.values(counts).reduce((n, x) => n + x, 0);
   // Gems are worked out from what was collected, won and spent, so nothing is counted twice.
-  const gems = Math.max(0, got.length + 10 * cleared + SUPER_GEMS * supers.length - flames.reduce((n, f) => n + FLAMES[f][2], 0));
-  return { ...newTower(), ...newer, camp: Math.max(a.camp, b.camp), best: Math.max(a.best, b.best), cleared, got, flames, supers, gems };
+  const gems = Math.max(0, got.length + 10 * cleared + SUPER_GEMS * supers.length + words - spent(swag) - flames.reduce((n, f) => n + FLAMES[f][2], 0));
+  return { ...newTower(), ...newer, camp: Math.max(a.camp, b.camp), best: Math.max(a.best, b.best), cleared, got, flames, supers, swag, gems };
 }
 export function mergePlayer(a, b) {
   if (!a || !b) return a || b || null;
@@ -20,7 +21,7 @@ export function mergePlayer(a, b) {
   out.progress = by(a.progress, b.progress, word); out.days = union(a.days, b.days);
   if (a.counts || b.counts) out.counts = by(a.counts, b.counts, (x, y) => Math.max(x || 0, y || 0));
   if (a.marks || b.marks) out.marks = by(a.marks, b.marks, (x, y) => Math.max(x || 0, y || 0));
-  const tower = mergeTower(a.tower, b.tower); if (tower) out.tower = tower;
+  const tower = mergeTower(a.tower, b.tower, out.counts); if (tower) out.tower = tower;
   return out;
 }
 export function merge(a, b) { // each: { player, lists, deleted }
