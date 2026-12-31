@@ -120,3 +120,9 @@ test('weeks start on Monday, and the super boss pays out once a week even after 
   const old = T.newTower(); delete old.supers; assert.deepEqual(S.merge(side({ player: { tower: old } }), side({ player: { tower: old } })).player.tower.supers, []);
   assert.equal(D.owned(1, 2).length, 3); assert.equal(new Set([...D.REWARDS, ...D.SUPER].map(r => r.id)).size, D.REWARDS.length + D.SUPER.length);
 });
+test('a half push on the thumbstick moves slower than a full push, both ways', () => {
+  for (const make of [() => new T.Tower(T.newTower()), () => new Dive({ ...T.newTower(), cleared: 1, camp: 10, best: 10 })]) {
+    const run = input => { const t = make(), x = t.x; for (let i = 0; i < 24; i++) t.step(1 / 120, input); return t.x - x; };
+    const full = run({ right: 1 }), half = run({ right: .5 }); assert(half > 0 && half < full * .7); assert.equal(run({ right: true }), full); assert(run({ left: .5 }) < 0);
+  }
+});

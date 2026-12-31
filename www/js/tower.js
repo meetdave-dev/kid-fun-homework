@@ -66,7 +66,7 @@ export class Tower {
     const out = [], s = this.s; this.time += dt; this.cool -= dt; this.safe -= dt; this.flame -= dt;
     if (!this.begun) { this.begun = true; if (this.on?.f === this.lock) out.push('boss'); }
     for (const [p, t] of this.crumbled) if (this.time - t > 3) this.crumbled.delete(p);
-    const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0); if (dir) this.face = dir;
+    const dir = (+input.right || 0) - (+input.left || 0); if (dir) this.face = Math.sign(dir); // a thumbstick can push part way
     if (this.safe < .45) this.vx += (dir * 265 - this.vx) * Math.min(1, dt * (this.on ? 14 : 8));
     if (this.on) {
       const p = this.on, now = this.px(p); this.x += now - this.px(p, this.time - dt); this.air = 0;

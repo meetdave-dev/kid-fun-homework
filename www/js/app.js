@@ -162,7 +162,9 @@ const screens = {
     return `<section class="tower"><canvas id="sky" role="img" aria-label="Dragon Tower game"></canvas>
       <div class="hud"><button data-act="leave">Leave</button><div class="info"><strong id="floor"></strong><div class="fuel"><i id="fuel"></i></div><span id="gems"></span><span id="hearts"></span></div><button data-act="fuel">Get energy</button></div>
       <p id="toast" role="status"></p>
-      <div class="pads"><button data-pad="left" aria-label="Left">◀</button><button data-pad="right" aria-label="Right">▶</button><button data-pad="fire" class="flame">Fire</button><button data-pad="jump" class="go">Jump</button></div>
+      <div class="pads" id="pads" hidden><div class="stick" id="stick" role="img" aria-label="Thumbstick: slide left or right to move"><i class="ring"><i class="knob"></i></i></div>
+        <button data-pad="fire" aria-label="Fire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 1C14 7 20 9 20 15.500A8 8 0 0 1 4 15.500C4 12 6 10 7 7C9 8 9.500 9.500 9.500 11C12 9 13 5 13 1Z"/></svg></button>
+        <button data-pad="jump" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L22 13H16V21H8V13H2Z"/></svg><span id="move">Jump</span></button></div>
       <div class="over" id="over" hidden></div></section>`;
   },
   bossintro() {
@@ -240,7 +242,7 @@ function runTower() {
   climb ||= T.goesDown(s.cleared) ? new Dive(s) : new T.Tower(s); climb.told = '';
   const stage = stageOf(spelled(player));
   game = play(at('sky'), climb, { art: dragon(kind(player), stage, false, player.wear), kind: kind(player), wear: player.wear, flame: T.FLAMES[s.flame][1], egg: stage === 0,
-    onFrame() { const f = climb.floor; at('floor').textContent = `Floor ${f}`; at('fuel').style.width = `${100 * s.energy / T.MAX_ENERGY}%`; at('gems').textContent = `${s.gems} gems`; const b = document.querySelector('[data-pad=jump]'), t = climb.on ? 'Jump' : !climb.dive && climb.flap ? 'Double jump' : 'Float'; if (b.textContent !== t) b.textContent = t; if (climb.dive && at('hearts').dataset.n !== `${climb.hearts}`) { at('hearts').dataset.n = climb.hearts; at('hearts').innerHTML = meter(climb.hearts, HEARTS, 'Hearts'); } },
+    onFrame() { const f = climb.floor; at('floor').textContent = `Floor ${f}`; at('fuel').style.width = `${100 * s.energy / T.MAX_ENERGY}%`; at('gems').textContent = `${s.gems} gems`; at('pads').hidden = !game?.input.touch; const b = at('move'), t = climb.on ? 'Jump' : !climb.dive && climb.flap ? 'Double jump' : 'Float'; if (b.textContent !== t) b.textContent = t; if (climb.dive && at('hearts').dataset.n !== `${climb.hearts}`) { at('hearts').dataset.n = climb.hearts; at('hearts').innerHTML = meter(climb.hearts, HEARTS, 'Hearts'); } },
     onEvents(list) {
       for (const e of list) {
         if (view !== 'tower') return;
@@ -254,7 +256,7 @@ function runTower() {
         if (e === 'gem' || e === 'camp') save();
       }
     } });
-  toast(climb.dive ? 'Step off the ledge! Hold jump to float, but your wings get tired. Let go to rest them, and don\'t let the gulper catch you!' : climb.y < 1 ? 'Follow the signs! Arrows to move, F for fire.' : T.PLACES[placeOf(climb.floor + 1)]);
+  toast(climb.dive ? 'Step off the ledge! Hold jump to float, but your wings get tired. Let go to rest them, and don\'t let the gulper catch you!' : climb.y < 1 ? game.input.touch ? 'Follow the signs! Slide your left thumb to move. Tap the flame for fire.' : 'Follow the signs! Arrows to move, F for fire.' : T.PLACES[placeOf(climb.floor + 1)]);
 }
 const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'jump', w: 'jump', ' ': 'jump', f: 'fire', x: 'fire', ArrowDown: 'fire' };
 function pad(name, down) { if (!game || game.paused) return; if (name === 'fire') { if (down) game.input.fire = true; } else if (name === 'jump') { if (down && !game.input.hold) game.input.press = true; game.input.hold = down; } else game.input[name] = down; }
@@ -389,13 +391,29 @@ app.addEventListener('submit', async e => {
   const at = data.lists.findIndex(l => l.id === rec.id); if (at < 0) data.lists.unshift(rec); else data.lists[at] = rec;
   save(); editing = null; go('manage'); document.querySelector('[role=status]').textContent = `Saved ${words.length} words.`;
 });
+// A thumbstick like the one in Roblox: it appears wherever a thumb lands on the left side, and follows if the thumb slides too far.
+let stick = null; const REACH = 50, DEAD = .22;
+function slide(e) {
+  const { ring } = stick; let dx = e.clientX - stick.x, dy = e.clientY - stick.y; const far = Math.hypot(dx, dy);
+  if (far > REACH) { const over = 1 - REACH / far; stick.x += dx * over; stick.y += dy * over; dx -= dx * over; dy -= dy * over; }
+  const box = ring.parentElement.getBoundingClientRect(); ring.style.left = `${stick.x - box.left}px`; ring.style.top = `${stick.y - box.top}px`; ring.firstElementChild.style.transform = `translate(${dx}px,${dy}px)`;
+  const push = dx / REACH, speed = Math.abs(push) < DEAD ? 0 : Math.min(1, Math.abs(push) / .7); pad('left', push < 0 ? speed : 0); pad('right', push > 0 ? speed : 0);
+}
+function letGo() { if (!stick) return; const { ring } = stick; stick = null; ring.classList.remove('held'); ring.style.left = ring.style.top = ring.firstElementChild.style.transform = ''; pad('left', 0); pad('right', 0); }
+app.addEventListener('pointerdown', e => {
+  if (view !== 'tower' || !game) return; if (e.pointerType !== 'mouse') game.input.touch = true;
+  const zone = e.target.closest?.('.stick'); if (!zone || stick?.ring.isConnected) return;
+  e.preventDefault(); zone.setPointerCapture(e.pointerId); stick = { id: e.pointerId, x: e.clientX, y: e.clientY, ring: zone.firstElementChild }; stick.ring.classList.add('held'); slide(e);
+});
+app.addEventListener('pointermove', e => { if (stick?.id === e.pointerId && stick.ring.isConnected) slide(e); });
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) app.addEventListener(type, e => { if (stick?.id === e.pointerId) letGo(); });
 for (const [type, down] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['lostpointercapture', false]]) app.addEventListener(type, e => {
   const b = e.target.closest?.('[data-pad]'); if (!b) return;
   if (down) { e.preventDefault(); b.setPointerCapture(e.pointerId); if (game) game.input.touch = true; } pad(b.dataset.pad, down);
 });
 app.addEventListener('contextmenu', e => { if (view === 'tower') e.preventDefault(); });
 addEventListener('keyup', e => { const k = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (k) pad(k, false); });
-addEventListener('blur', () => { for (const k of ['left', 'right', 'jump']) pad(k, false); });
+addEventListener('blur', () => { letGo(); for (const k of ['left', 'right', 'jump']) pad(k, false); });
 addEventListener('pagehide', () => { if (view === 'tower') save(); });
 addEventListener('online', () => { if (acct) sync(); });
 document.addEventListener('visibilitychange', () => { if (!acct || !player) return; if (document.hidden) { if (view === 'tower') save(); if (acct.dirty) sync(); } else if (Date.now() - (acct.last || 0) > 5000) sync(); });

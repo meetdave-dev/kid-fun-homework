@@ -45,7 +45,7 @@ export class Dive {
   step(dt, input) { // the same controls as the tower: here, holding jump opens the wings
     const out = [], s = this.s; this.time += dt; this.cool -= dt; this.flame -= dt; this.safe -= dt;
     if (!this.begun) { this.begun = true; if (this.on?.f === this.lock) out.push('boss'); }
-    const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0); if (dir) this.face = dir;
+    const dir = (+input.right || 0) - (+input.left || 0); if (dir) this.face = Math.sign(dir); // a thumbstick can push part way
     this.vx += (dir * 290 - this.vx) * Math.min(1, dt * (this.on ? 14 : 7)); this.x = Math.max(34, Math.min(DW - 34, this.x + this.vx * dt));
     if (s.energy < 1) { if (this.told !== 'empty') { this.told = 'empty'; out.push('empty'); } } else this.told = '';
     if (this.on) {
