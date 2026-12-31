@@ -28,9 +28,17 @@ export const REWARDS = [
   { id: 'stars', slot: 'face', name: 'Star glasses', art: l('M-38 -7L-24 -3', ink, 4) + star(-12, 0, 19, '#ffd34d') + star(20, 0, 19, '#ffd34d') + o(-12, 1, 6, '#1d2140', 0) + o(20, 1, 6, '#1d2140', 0) },
   { id: 'viking', slot: 'hat', name: 'Viking helmet', art: p('M-26 -10Q-56 -14 -50 -44Q-40 -26 -20 -24Z', '#fff1dc') + p('M26 -10Q56 -14 52 -44Q42 -26 20 -24Z', '#fff1dc') + p('M-30 2C-32 -44 30 -44 30 2Z', '#9aa3b5') + p('M-33 -6Q0 0 33 -6V6Q0 11 -33 6Z', '#d98a1f') + p('M-5 -34H5V-2H-5Z', '#d98a1f') },
   { id: 'unicorn', slot: 'skin', name: 'Unicorn scales', colors: ['#c9a6ff', '#7f8cf0', '#fff6b0', '#ff9ddb'] }];
+// Only super bosses give these
+export const SUPER = [
+  { id: 'horns', slot: 'hat', name: 'Dread horns', art: p('M-22 4Q-60 -8 -50 -46Q-34 -24 -8 -14Z', '#2d1b52') + p('M22 4Q60 -8 52 -46Q36 -24 8 -14Z', '#2d1b52') + p('M-30 2Q0 -26 32 2Q0 12 -30 2Z', '#c01048') + o(0, -6, 6, '#ffe14d') },
+  { id: 'nightmare', slot: 'skin', name: 'Nightmare scales', colors: ['#1a0d22', '#0c0512', '#ff3355', '#7a0f2e'] },
+  { id: 'spikes', slot: 'neck', name: 'Spiked collar', art: [-24, -8, 8, 24].map((x, i) => p(`M${x - 7} ${i % 3 ? 7 : 3}L${x} ${i % 3 ? 27 : 21}L${x + 7} ${i % 3 ? 7 : 3}Z`, '#dfe3ee')).join('') + p('M-33 -11Q0 3 33 -11L32 5Q0 17 -32 5Z', '#1d1118') },
+  { id: 'fireeyes', slot: 'face', name: 'Burning eyes', art: [-12, 18].map(x => p(`M${x - 13} 4Q${x - 14} -10 ${x - 5} -13Q${x - 4} -22 ${x + 4} -27Q${x + 3} -17 ${x + 10} -12Q${x + 15} -4 ${x + 12} 4Q${x} 13 ${x - 13} 4Z`, '#ff5a1f') + o(x, -1, 5, '#ffe14d', 0)).join('') },
+  { id: 'skull', slot: 'hat', name: 'Skull crown', art: p('M-34 4L-40 -30L-20 -14L-16 -38L0 -20L16 -38L20 -14L42 -30L36 4Q0 12 -34 4Z', '#8f89ad') + p('M-13 -8Q-13 -24 0 -24Q13 -24 13 -8L8 -4V4H-8V-4Z', '#fff1dc') + o(-5, -11, 3.5, ink, 0) + o(5, -11, 3.5, ink, 0) },
+  { id: 'phantom', slot: 'skin', name: 'Phantom scales', colors: ['#cfe8ee', '#7fa3b8', '#3df0d0', '#f4fdff'] }];
 export const SLOTS = ['hat', 'face', 'neck', 'skin'];
-export const owned = cleared => REWARDS.slice(0, cleared);
-export const reward = id => REWARDS.find(r => r.id === id);
+export const owned = (cleared, supers = 0) => [...REWARDS.slice(0, cleared), ...SUPER.slice(0, supers)];
+export const reward = id => [...REWARDS, ...SUPER].find(r => r.id === id);
 export const palette = (kind, wear) => { const c = reward(wear?.skin)?.colors; return c ? [kind[0], kind[1], ...c] : kind; };
 // spots: where each piece goes on this picture, as [x, y, scale, turn]
 export const dress = (wear, spots) => ['neck', 'face', 'hat'].map(s => { const r = reward(wear?.[s]), [x, y, k, t] = spots[s]; return r?.slot === s ? `<g transform="translate(${x} ${y}) rotate(${t}) scale(${k})">${r.art}</g>` : ''; }).join('');

@@ -112,3 +112,11 @@ test('each boss unlocks one more prize, and the newest outfit wins when devices 
   for (const r of D.REWARDS) assert(D.SLOTS.includes(r.slot) && (r.slot === 'skin' ? r.colors.length === 4 : r.art), r.id);
   const m = S.merge(side({ player: { wear: { hat: 'cap' }, setAt: 5 } }), side({ player: { setAt: 2 } })); assert.deepEqual(m.player.wear, { hat: 'cap' });
 });
+test('weeks start on Monday, and the super boss pays out once a week even after a merge', () => {
+  assert.equal(E.weekStart('2026-12-31'), '2026-12-28'); assert.equal(E.weekStart('2027-01-03'), '2026-12-28'); assert.equal(E.weekStart('2027-01-04'), '2027-01-04');
+  assert.equal(E.weekNumber('2027-01-04') - E.weekNumber('2027-01-03'), 1); assert.equal(E.weekCount({ '2026-12-27': 9, '2026-12-28': 3, '2026-12-31': 4 }, '2026-12-31'), 7); assert.equal(E.weekCount(undefined, '2026-12-31'), 0);
+  const won = { ...T.newTower(), supers: ['2026-12-28'], gems: T.SUPER_GEMS }, m = S.merge(side({ player: { tower: won, counts: { '2026-12-31': 5 } } }), side({ player: { tower: structuredClone(won), counts: { '2026-12-31': 8 } } }));
+  assert.deepEqual([m.player.tower.supers.length, m.player.tower.gems, m.player.counts['2026-12-31']], [1, T.SUPER_GEMS, 8]);
+  const old = T.newTower(); delete old.supers; assert.deepEqual(S.merge(side({ player: { tower: old } }), side({ player: { tower: old } })).player.tower.supers, []);
+  assert.equal(D.owned(1, 2).length, 3); assert.equal(new Set([...D.REWARDS, ...D.SUPER].map(r => r.id)).size, D.REWARDS.length + D.SUPER.length);
+});

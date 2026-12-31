@@ -69,6 +69,17 @@ export function sfx(name, lift = 0) { // lift raises the tune by that many half 
     o.connect(v).connect(audio.destination); o.start(t); o.stop(t + n[2]);
   } catch { }
 }
+export function roar(big) { // two rough, sinking growls through a low filter
+  try {
+    audio ||= new (globalThis.AudioContext || globalThis.webkitAudioContext)(); audio.resume();
+    const t = audio.currentTime + .02, len = big ? 2.4 : 1.1, f = audio.createBiquadFilter(), v = audio.createGain(), shake = audio.createOscillator(), depth = audio.createGain();
+    f.type = 'lowpass'; f.frequency.setValueAtTime(180, t); f.frequency.linearRampToValueAtTime(big ? 900 : 650, t + len * .3); f.frequency.linearRampToValueAtTime(120, t + len);
+    v.gain.setValueAtTime(.0001, t); v.gain.linearRampToValueAtTime(big ? .34 : .22, t + len * .2); v.gain.exponentialRampToValueAtTime(.001, t + len);
+    shake.frequency.value = 23; depth.gain.value = 16; shake.connect(depth); shake.start(t); shake.stop(t + len);
+    for (const hz of big ? [62, 93, 41] : [98, 147]) { const o = audio.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(hz * 1.5, t); o.frequency.exponentialRampToValueAtTime(hz * .7, t + len); depth.connect(o.frequency); o.connect(f); o.start(t); o.stop(t + len); }
+    f.connect(v).connect(audio.destination);
+  } catch { }
+}
 function tune(notes) {
   try {
     audio ||= new (globalThis.AudioContext || globalThis.webkitAudioContext)(); audio.resume();

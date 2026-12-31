@@ -1,5 +1,5 @@
 // Merges two copies of one player's data, so work done on either device is kept. No screen or network code.
-import { FLAMES, newTower } from './tower.js';
+import { FLAMES, SUPER_GEMS, newTower } from './tower.js';
 const union = (a = [], b = []) => [...new Set([...a, ...b])].sort((x, y) => x < y ? -1 : x > y ? 1 : 0);
 const tries = e => e.right + e.wrong;
 const word = (a, b) => !a ? b : !b ? a : tries(b) > tries(a) || (tries(b) === tries(a) && (b.due > a.due || (b.due === a.due && b.box > a.box))) ? b : a;
@@ -8,16 +8,17 @@ export const SETTINGS = ['name', 'level', 'dragon', 'dname', 'wear'];
 
 function mergeTower(a, b) {
   if (!a || !b) return a || b;
-  const newer = (b.at || 0) > (a.at || 0) ? b : a, got = union(a.got, b.got), flames = union(a.flames, b.flames), cleared = Math.max(a.cleared, b.cleared);
+  const newer = (b.at || 0) > (a.at || 0) ? b : a, got = union(a.got, b.got), flames = union(a.flames, b.flames), cleared = Math.max(a.cleared, b.cleared), supers = union(a.supers, b.supers);
   // Gems are worked out from what was collected, won and spent, so nothing is counted twice.
-  const gems = Math.max(0, got.length + 10 * cleared - flames.reduce((n, f) => n + FLAMES[f][2], 0));
-  return { ...newTower(), ...newer, camp: Math.max(a.camp, b.camp), best: Math.max(a.best, b.best), cleared, got, flames, gems };
+  const gems = Math.max(0, got.length + 10 * cleared + SUPER_GEMS * supers.length - flames.reduce((n, f) => n + FLAMES[f][2], 0));
+  return { ...newTower(), ...newer, camp: Math.max(a.camp, b.camp), best: Math.max(a.best, b.best), cleared, got, flames, supers, gems };
 }
 export function mergePlayer(a, b) {
   if (!a || !b) return a || b || null;
   const newer = (b.setAt || 0) > (a.setAt || 0) ? b : a, out = { id: 'me', setAt: newer.setAt || 0 };
   for (const k of SETTINGS) if (newer[k] !== undefined) out[k] = newer[k];
   out.progress = by(a.progress, b.progress, word); out.days = union(a.days, b.days);
+  if (a.counts || b.counts) out.counts = by(a.counts, b.counts, (x, y) => Math.max(x || 0, y || 0));
   if (a.marks || b.marks) out.marks = by(a.marks, b.marks, (x, y) => Math.max(x || 0, y || 0));
   const tower = mergeTower(a.tower, b.tower); if (tower) out.tower = tower;
   return out;

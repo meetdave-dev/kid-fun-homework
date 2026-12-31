@@ -5,6 +5,7 @@ Spelling practice for iPad. Plain HTML, CSS and JavaScript with no build step.
 - `www/js/engine.js`: spelling and scheduling logic. `www/words.json`: word lists.
 - Score: `engine.js` gives each word in the player's grade up to one point of credit, and 100 means every one is mastered. `shared` words in `words.json` count for both grades, and `twins` are the sound-alike groups.
 - `www/js/wardrobe.js`: hats, clothes and skins, one for each boss beaten. Add more at the end of the list.
+- Super boss: wakes when 40 words in a week (from Monday) have raised the score. `WEEK_GOAL` in `tower.js`, art in `superBoss` in `tower-art.js`.
 - `www/js/dragon.js`: dragon art and growth stages.
 - `www/js/tower.js`: Dragon Tower rules and physics. `www/js/tower-art.js`: how it is drawn, and the bosses.
 - `www/js/dive.js`, `www/js/dive-art.js`: every other stage is a dive down to the boss.

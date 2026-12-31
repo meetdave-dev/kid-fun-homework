@@ -5,7 +5,9 @@ export const FLAMES = [['Sea fire', '#35d6c0', 0], ['Gold fire', '#ffc21a', 15],
 export const PLACES = ['Ember Gate', 'Frost Halls', 'Sunken Stair', 'Storm Spire', 'Star Crown'];
 export const BOSSES = ['Old Cinderjaw', 'Grimfrost', 'Inkmaw', 'Thunderhead', 'The Nightwarden'];
 export const goesDown = cleared => cleared % 2 === 1; // up to one boss, then down to the next
-export const newTower = () => ({ camp: 0, best: 0, energy: 30, gems: 0, cleared: 0, got: [], flame: 0, flames: [0] });
+export const newTower = () => ({ camp: 0, best: 0, energy: 30, gems: 0, cleared: 0, got: [], flame: 0, flames: [0], supers: [] });
+// The super boss: wakes once a week, when enough words have counted toward the score
+export const SUPERS = ['The Dreadmaw', 'The Hollow King', 'The Ash Queen', 'Old Midnight'], WEEK_GOAL = 40, WEEK_OMEN = 30, SUPER_HEARTS = 8, SUPER_GEMS = 25;
 export const bossHearts = cleared => Math.min(4 + cleared, 8);
 export const isTricky = (word, entry) => word.length >= 10 || (entry?.wrong || 0) > 0;
 export const fuelFor = (right, tricky) => right ? (tricky ? 16 : 12) : 0;

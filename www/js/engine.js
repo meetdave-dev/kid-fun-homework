@@ -44,6 +44,9 @@ export const mastered = (words, progress) =>
 // The speller score, 0 to 100. A word counts more each time it is remembered on a later day, and in full once mastered.
 export const credit = e => !e ? 0 : [e.right ? .2 : 0, .4, .7, 1][Math.min(e.box, MASTERED)];
 export const score = (words, progress) => 100 * words.reduce((n, w) => n + credit(Object.hasOwn(progress, id(w)) ? progress[id(w)] : null), 0) / words.length;
+export const weekStart = day => { const [y, m, d] = day.split('-').map(Number); return addDays(day, -((new Date(y, m - 1, d).getDay() + 6) % 7)); }; // Monday
+export const weekNumber = day => { const [y, m, d] = weekStart(day).split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / 6048e5); };
+export const weekCount = (counts = {}, today) => { const from = weekStart(today); return Object.keys(counts).reduce((n, k) => n + (k >= from && k <= today ? counts[k] : 0), 0); };
 export function weeksLeft(today) { // until the school year ends, in the middle of June
   const [y, m, d] = today.split('-').map(Number), end = Date.UTC(y + (m > 6 || (m === 6 && d >= 15) ? 1 : 0), 5, 15);
   return Math.max(1, (end - Date.UTC(y, m - 1, d)) / 6048e5);
