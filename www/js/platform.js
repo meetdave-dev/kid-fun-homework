@@ -11,6 +11,21 @@ export const store = {
     try { localStorage.setItem(KEY, JSON.stringify(data)); this.lasting = true; } catch { this.lasting = false; }
   }
 };
+// The secret word screen. This keeps casual visitors out; it is not real security,
+// because everything a web page contains can be read by someone determined.
+const WORD = 'aba4cc9b8af82df5d4efaade764d6a77466453f3e4156bb0b4e489710516b1c3'; // SHA-256 of the word, in lower case
+const GATE = 'spelling-press-open';
+let opened = false;
+export const gate = {
+  isOpen() { try { return opened || localStorage.getItem(GATE) === WORD; } catch { return opened; } },
+  async tryWord(text) {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text.trim().toLowerCase()));
+    if ([...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('') !== WORD) return false;
+    opened = true;
+    try { localStorage.setItem(GATE, WORD); } catch { }
+    return true;
+  }
+};
 const synth = globalThis.speechSynthesis;
 let current;
 export const speech = {

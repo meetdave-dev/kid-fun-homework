@@ -1,6 +1,6 @@
 import * as E from './engine.js';
 import { KINDS, STAGES, stageOf, dragon } from './dragon.js';
-import { store, speech, copy } from './platform.js';
+import { store, gate, speech, copy } from './platform.js';
 
 const app = document.getElementById('app');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -29,6 +29,10 @@ const blocks = w => `<div class="blocks" aria-hidden="true">${[...w].map(c => `<
 const levelOptions = sel => bank.levels.map(l => `<option value="${l.id}" ${l.id === sel ? 'selected' : ''}>${l.name}</option>`).join('');
 
 const screens = {
+  gate() {
+    return `<section class="hero scene">${peaks}<div class="wrap duo"><form id="gate" class="stack"><h1>Halt! Who goes there?</h1><label>Secret word<input id="secret" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <div><button class="go">Enter</button></div><p role="status" hidden></p></form>${dragon('cinder', 3)}</div></section>`;
+  },
   who() {
     if (!data.players.length) return `<section class="hero scene">${peaks}<div class="wrap duo"><div class="stack"><h1>Who's flying today?</h1>${blocks('spell')}</div>${dragon('cinder', 3, true)}</div></section>
       <form id="setup" class="wrap stack"><p>Add a name for each speller. Names stay on this iPad.</p>
@@ -172,8 +176,14 @@ app.addEventListener('change', e => {
   if (l) p.level = e.target.value; else if (e.target.value.trim()) p.name = e.target.value.trim(); else e.target.value = p.name;
   save();
 });
-app.addEventListener('submit', e => {
-  e.preventDefault(); const val = i => document.getElementById(i).value.trim();
+app.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (e.target.id === 'gate') {
+    const f = document.getElementById('secret'), s = document.querySelector('[role=status]');
+    if (await gate.tryWord(f.value)) return go('who');
+    s.hidden = false; s.textContent = 'The dragon shakes its head. Try again.'; f.select(); return;
+  }
+  const val = i => document.getElementById(i).value.trim();
   if (e.target.id === 'setup') {
     const made = bank.levels.map((_, i) => ({ id: uid(), name: val('n' + i), level: val('l' + i), dragon: val('d' + i), progress: {}, days: [] })).filter(p => p.name);
     if (!made.length) { document.querySelector('[role=status]').textContent = 'Add at least one name.'; return; }
@@ -198,6 +208,7 @@ async function start(state) {
   if (player && state.round) { round = state.round; view = 'round'; }
   else if (state?.view === 'manage') view = 'manage'; else if (player && state?.view !== 'who') view = state?.view === 'den' ? 'den' : 'home';
   if (state?.editing && data.lists.some(l => l.id === state.editing)) editing = state.editing;
+  if (!gate.isOpen()) view = 'gate';
   draw(true);
   for (const [i, v] of state?.fields || []) { const f = document.getElementById(i); if (f) f.value = v; }
 }

@@ -1,8 +1,8 @@
-const {chromium}=require('playwright');(async()=>{const b=await chromium.launch(),S=process.argv[2];
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch(),S=process.argv[2]||'shots';
 let p;
 const c=await b.newContext({viewport:{width:820,height:1180}});p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>m.type()=='error'&&console.log('CON',m.text()));
 const shot=n=>p.screenshot({path:`${S}/${n}.png`});
-await p.goto('http://localhost:8091/');await p.fill('#n0','Ana');await p.fill('#n1','<b>Bo');await p.click('#setup .go');await shot('1who');
+await p.goto('http://localhost:8091/');await p.fill('#secret','nope');await p.click('#gate .go');console.log('wrong word:',await p.innerText('[role=status]'),await p.$('#setup')?'OPENED':'still shut');await shot('0gate');await p.fill('#secret',process.env.SECRET_WORD||'');await p.click('#gate .go');await p.waitForSelector('#setup');await p.fill('#n0','Ana');await p.fill('#n1','<b>Bo');await p.click('#setup .go');await shot('1who');
 await p.click('[data-act=manage]');await p.fill('#ltitle','Week 1');await p.fill('#lwords','cat\nice cream\ntheir');await p.click('#listform .go');await shot('5manage');
 await p.click('[data-act=who]');await p.click('[data-act=pick]');await shot('2home');
 await p.click('[data-act=practice]');

@@ -6,6 +6,10 @@ Spelling practice for iPad. Plain HTML, CSS and JavaScript with no build step.
 - `www/js/dragon.js`: dragon art and growth stages.
 - `www/js/platform.js`: speech, storage, clipboard. The only device-specific code.
 
+## Website
+Each push to `main` runs the tests and publishes `www` with GitHub Pages. A secret word is asked for once per device.
+It keeps casual visitors out and is not real security. To change it, replace the SHA-256 value in `platform.js`.
+
 ## Going native
 `capacitor.config.json` points Capacitor at `www`. On a Mac with Xcode: install `@capacitor/core`, `@capacitor/cli`
 and `@capacitor/ios`, set a real `appId`, then run `npx cap add ios` and `npx cap open ios`.
