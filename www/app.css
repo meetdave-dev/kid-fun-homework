@@ -39,3 +39,5 @@ table{width:100%;border-collapse:collapse}td{padding:10px 6px 10px 0;border-bott
 .scene .blocks{flex-wrap:nowrap}.scene .blocks span{width:auto;flex:0 1 84px;font-size:clamp(28px,5vw,58px)}
 .peaks{height:46%}button.flyer{background:#ffb066}
 .stage .dragon{height:clamp(90px,20vh,300px)}@media(max-width:560px){.stage .dragon{height:12vh}.stage button{padding-inline:14px}.stage .row{gap:8px}}
+/* Short, wide screens such as Chromebooks: keep the whole round in view */
+@media(max-height:760px) and (min-width:700px){.stage .wrap{gap:8px;padding-block:8px}.stage .dragon{height:80px}.tray{min-height:60px;padding:8px}.tray span{height:44px;font-size:28px}.keys{gap:6px;padding:8px 8px 12px}.keys button{min-height:44px;padding-block:0}}

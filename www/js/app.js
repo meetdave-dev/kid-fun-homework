@@ -35,7 +35,7 @@ const screens = {
   },
   who() {
     if (!data.players.length) return `<section class="hero scene">${peaks}<div class="wrap duo"><div class="stack"><h1>Who's flying today?</h1>${blocks('spell')}</div>${dragon('cinder', 3, true)}</div></section>
-      <form id="setup" class="wrap stack"><p>Add a name for each speller. Names stay on this iPad.</p>
+      <form id="setup" class="wrap stack"><p>Add a name for each speller. Names stay on this device.</p>
       ${bank.levels.map((l, i) => `<div class="pair"><label>${i ? 'Second speller' : 'First speller'}<input id="n${i}" maxlength="20" autocomplete="off"></label><label>Level<select id="l${i}">${levelOptions(l.id)}</select></label><label>Dragon<select id="d${i}">${kindOptions(KINDS[i * 2][0])}</select></label></div>`).join('')}
       <div class="row"><button class="go">Start spelling</button><span role="status" class="bad">${esc(note)}</span></div></form>`;
     return `<section class="hero scene">${peaks}<div class="wrap duo"><div class="stack"><h1>Who's flying today?</h1>${blocks('spell')}</div>${dragon('cinder', 3, true)}</div></section>
@@ -94,7 +94,7 @@ const screens = {
       return `<article class="card"><label>Name<input id="pn-${p.id}" data-name="${p.id}" maxlength="20" value="${esc(p.name)}"></label><label>Level<select id="pl-${p.id}" data-level="${p.id}">${levelOptions(p.level)}</select></label>
       <p>${v.length} words tried, ${v.filter(([, x]) => x.box >= E.MASTERED).length} mastered, ${p.days.length} ${p.days.length === 1 ? 'day' : 'days'} practiced</p><p class="hint">${hard.length ? 'Most missed: ' + hard.map(([w]) => esc(w)).join(', ') : 'No missed words yet.'}</p></article>`; }).join('')}</div>
       <div><button data-act="addplayer">Add a speller</button></div>
-      <h2>Backup</h2><p>Progress lives on this iPad only. Copy a backup into Notes, or paste one here to restore it. Restoring replaces everything in the app.</p>
+      <h2>Backup</h2><p>Progress lives on this device only. Copy a backup into Notes, or paste one here to restore it. Restoring replaces everything in the app.</p>
       <label>Backup text<textarea id="backup" style="min-height:90px"></textarea></label><div class="row"><button data-act="backup">Copy backup</button><button data-act="restore">${arm === 'restore' ? 'Tap again to replace everything' : 'Restore'}</button></div>
       ${store.lasting ? '' : '<p class="bad">This browser is blocking storage, so progress will be lost when the app closes.</p>'}</div>`;
   }
