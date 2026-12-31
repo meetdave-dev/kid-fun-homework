@@ -38,6 +38,22 @@ export function drawDive(g, t, { X, Y, k, now, width, height, calm, stone, edge 
     if (!all) { g.fillStyle = '#fff1dc'; for (const s of [-1, 1]) { const ax = X(DW / 2 + s * 215), ay = y + 6 * k + (calm ? 0 : Math.sin(now * 5) * 6 * k); poly(ax - 16 * k, ay, ax + 16 * k, ay, ax, ay + 24 * k); g.fill(); g.stroke(); } }
   }
 }
+// The gulper: a huge mouth that falls after her. Far above, only a warning shows.
+export function drawGulper(g, t, { X, Y, k, now, calm }) {
+  const m = t.gulper; if (!m) return; const x = X(m.x), y = Y(m.y), gap = m.y - t.y, chomp = calm ? .6 : .5 + .5 * Math.sin(now * (gap < 220 ? 13 : 6)), open = (26 + 22 * chomp) * k; g.strokeStyle = ink; g.lineWidth = 3.5 * k; g.lineJoin = 'round';
+  if (y < -70 * k) { if (gap > 400) return; const px = X(t.x), a = px + (px > X(DW / 2) ? -112 : 112) * k, // beside her, so it never hides her face
+     s = (calm ? 1 : 1 + .15 * Math.sin(now * 12)) * k; g.fillStyle = '#ff4f9a'; g.beginPath(); g.moveTo(a - 24 * s, 112 * k); g.lineTo(a + 24 * s, 112 * k); g.lineTo(a, 154 * k); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = `800 ${24 * k}px Lexend,sans-serif`; g.textAlign = 'center'; g.fillText('!', a, 137 * k); return; }
+  g.fillStyle = '#2d1b52'; for (const s of [-1, 1]) { const f = calm ? 0 : Math.sin(now * 9) * 14 * k; g.beginPath(); g.moveTo(x + s * 60 * k, y - 70 * k); g.quadraticCurveTo(x + s * 130 * k, y - 150 * k - f, x + s * 168 * k, y - 96 * k - f); g.quadraticCurveTo(x + s * 130 * k, y - 92 * k, x + s * 84 * k, y - 26 * k); g.closePath(); g.fill(); g.stroke(); }
+  g.beginPath(); g.moveTo(x - 92 * k, y - 10 * k); g.quadraticCurveTo(x - 104 * k, y - 150 * k, x, y - 158 * k); g.quadraticCurveTo(x + 104 * k, y - 150 * k, x + 92 * k, y - 10 * k); g.quadraticCurveTo(x, y + 26 * k, x - 92 * k, y - 10 * k); g.fill(); g.stroke();
+  g.fillStyle = '#c01048'; g.beginPath(); g.ellipse(x, y - 14 * k, 76 * k, open, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#6b0a2a'; g.beginPath(); g.ellipse(x, y - 14 * k, 50 * k, open * .6, 0, 0, 7); g.fill();
+  g.fillStyle = '#fff1dc'; g.lineWidth = 2.5 * k; for (let i = -3; i <= 3; i++) for (const s of [-1, 1]) { const tx = x + i * 20 * k, e = Math.sqrt(1 - (i * 20 / 78) ** 2) * open, by = y - 14 * k + s * e; g.beginPath(); g.moveTo(tx - 9 * k, by); g.lineTo(tx, by - s * 17 * k); g.lineTo(tx + 9 * k, by); g.closePath(); g.fill(); g.stroke(); }
+  for (const s of [-1, 1]) { g.fillStyle = '#ffe14d'; g.beginPath(); g.ellipse(x + s * 38 * k, y - 100 * k, 18 * k, 14 * k, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = ink; g.beginPath(); g.arc(x + s * 36 * k, y - 95 * k, 6 * k, 0, 7); g.fill(); g.lineWidth = 7 * k; g.beginPath(); g.moveTo(x + s * 16 * k, y - 106 * k); g.lineTo(x + s * 60 * k, y - 124 * k); g.stroke(); g.lineWidth = 2.5 * k; }
+}
+// How long the wings can stay open. Shows while they are in use or resting.
+export function wingBar(g, x, y, k, t) {
+  if (t.wings >= 1) return; const w = 84 * k, h = 11 * k; g.fillStyle = ink; g.beginPath(); g.roundRect(x - w / 2 - 3 * k, y - 3 * k, w + 6 * k, h + 6 * k, 7 * k); g.fill();
+  g.fillStyle = t.spent ? '#8d8792' : t.wings < .35 ? '#ff4f4f' : '#35d6c0'; g.beginPath(); g.roundRect(x - w / 2, y, Math.max(h, w * t.wings), h, 5 * k); g.fill();
+}
 // Wings held open overhead like a parachute
 export function canopy(g, k, wing, dark, sway, size = 1) { // size grows from 0, so it pops out
   g.save(); g.translate(0, -48 * k); g.rotate(sway); g.scale(size, size); g.translate(0, 48 * k); g.strokeStyle = ink; g.lineWidth = 2.5 * k; g.lineJoin = 'round';

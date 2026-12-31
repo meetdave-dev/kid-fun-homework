@@ -226,13 +226,14 @@ function runTower() {
         sfx(e);
         if (e === 'camp') toast(`Camp reached! +${T.CAMP_BONUS} energy. You can't fall below floor ${s.camp}.`);
         if (e === 'rescue') toast('A breeze carries you back. Try a double jump, then hold to float!');
+        if (e === 'gulped') toast('Chomp! Fold your wings and drop when the gulper gets close.');
         if (e === 'again') toast('Ouch! Back to the ledge to try again.');
         if (e === 'boss') { save(); return go('bossintro'); }
         if (e === 'empty') { save(); game.pause(true); at('over').hidden = false; at('over').innerHTML = `<h2>Out of energy</h2><p>Spell ${T.FUEL_WORDS} words to keep going.</p><button class="go" data-act="fuel">Get energy</button>`; at('over').querySelector('button').focus(); }
         if (e === 'gem' || e === 'camp') save();
       }
     } });
-  toast(climb.dive ? 'Step off the ledge! Hold jump to float on your wings. Let go to drop faster.' : climb.y < 1 ? 'Follow the signs! Arrows to move, F for fire.' : T.PLACES[placeOf(climb.floor + 1)]);
+  toast(climb.dive ? 'Step off the ledge! Hold jump to float, but your wings get tired. Let go to rest them, and don\'t let the gulper catch you!' : climb.y < 1 ? 'Follow the signs! Arrows to move, F for fire.' : T.PLACES[placeOf(climb.floor + 1)]);
 }
 const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'jump', w: 'jump', ' ': 'jump', f: 'fire', x: 'fire', ArrowDown: 'fire' };
 function pad(name, down) { if (!game || game.paused) return; if (name === 'fire') { if (down) game.input.fire = true; } else if (name === 'jump') { if (down && !game.input.hold) game.input.press = true; game.input.hold = down; } else game.input[name] = down; }

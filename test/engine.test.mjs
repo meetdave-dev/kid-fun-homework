@@ -53,18 +53,27 @@ test('a robot can cross and climb 60 floors, and bosses block the way', () => {
   console.log(`# robot: ${used} energy for 60 floors, ${s.gems} gems, ${pops} pops, ${bumps} bumps`);
   assert(used < 60 * 6);
 });
-test('a robot can dive to every boss without losing all its hearts', () => {
-  for (const cleared of [1, 3, 5, 7, 9, 11]) {
-    const s = { ...T.newTower(), cleared, camp: cleared * 10, best: cleared * 10, energy: 60 }, t = new Dive(s); let done = false, hits = 0, again = 0, n = 0;
-    const start = s.energy; let used = 0;
-    for (; !done && n < 120 * 180; n++) {
-      const h = t.map.hazards.filter(h => h.y < t.y + 75).sort((a, b) => b.y - a.y)[0], gx = t.on ? (h && h.safe < DW / 2 ? 200 : DW - 200) : h ? h.safe : DW / 2, dx = gx - t.x, was = s.energy;
-      const ev = t.step(1 / 120, { left: dx < -8, right: dx > 8, hold: true, press: false, fire: n % 50 === 0 }); used += Math.max(0, was - s.energy); if (s.energy < 1) s.energy = 60;
-      if (ev.includes('bump')) hits++; if (ev.includes('again')) again++; if (ev.includes('boss')) done = true;
-    }
-    console.log(`# dive ${cleared}: ${Math.round(n / 120)}s, ${hits} hits, ${again} restarts, ${Math.round(used)} energy`);
-    assert(done, `dive ${cleared} never reached the boss`); assert(again === 0 && hits <= 3, `dive ${cleared}: ${hits} hits`); assert.equal(s.camp, t.lock);
+const fly = (cleared, pilot) => { // plays one dive and reports how it went
+  const s = { ...T.newTower(), cleared, camp: cleared * 10, best: cleared * 10, energy: 60 }, t = new Dive(s), n = { bump: 0, gulped: 0, again: 0, tired: 0, boss: 0 }; let i = 0, used = 0;
+  for (; !n.boss && n.again < 3 && i < 120 * 120; i++) {
+    const was = s.energy, ev = t.step(1 / 120, { press: false, fire: i % 50 === 0, ...pilot(t) }); used += Math.max(0, was - s.energy); if (s.energy < 1) s.energy = 60;
+    for (const e of ev) if (e in n) n[e]++;
   }
+  return { ...n, secs: Math.round(i / 120), used: Math.round(used), camp: s.camp, lock: t.lock };
+};
+const steer = t => { const h = t.map.hazards.filter(h => h.y < t.y + 75).sort((a, b) => b.y - a.y)[0], gx = t.on ? (h && h.safe < DW / 2 ? 200 : DW - 200) : h ? h.safe : DW / 2, dx = gx - t.x; return { h, dx, left: dx < -8, right: dx > 8 }; };
+test('a careful robot can dive to every boss, opening its wings only when it needs time', () => {
+  for (const cleared of [1, 3, 5, 7, 9, 11]) {
+    const r = fly(cleared, t => { const { h, dx, left, right } = steer(t), time = h ? (t.y - h.y - 60) / 340 : 9; return { left, right, hold: !t.spent && Math.abs(dx) / 290 + .12 > time }; });
+    console.log(`# dive ${cleared}: ${JSON.stringify(r)}`);
+    assert(r.boss && r.again === 0 && r.bump <= (cleared < 4 ? 1 : 3), `dive ${cleared}: ${JSON.stringify(r)}`); assert.equal(r.camp, r.lock);
+  }
+});
+test('holding the wings open the whole way does not work: they tire, and the gulper catches a slow dragon', () => {
+  const s = { ...T.newTower(), cleared: 1, camp: 10, best: 10, energy: 60 }, t = new Dive(s); let open = 0, tired = 0; t.map = { ...t.map, hazards: [], gems: [] };
+  for (let i = 0; i < 700; i++) { if (t.step(1 / 120, { right: i < 90, hold: true }).includes('tired')) tired++; if (t.open) open++; }
+  assert.equal(tired, 1); assert(open / 120 < 3.2, `open for ${open / 120}s`);
+  const u = new Dive({ ...T.newTower(), cleared: 1, camp: 10, best: 10, energy: 60 }); u.map = t.map; let gulped = false; for (let i = 0; i < 1800 && !gulped; i++) { u.wings = 1; gulped = u.step(1 / 120, { right: i < 90, hold: true }).includes('gulped'); } assert(gulped);
 });
 test('missing a jump puts you back on the last island, not the floor below', () => {
   const s = { ...T.newTower(), camp: 5, best: 5 }, t = new T.Tower(s), isle = T.row(6).isles[0]; t.land(isle, []); t.x = isle.x; let saved = false;

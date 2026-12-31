@@ -1,6 +1,6 @@
 // Draws the tower on a canvas, plus the original boss art.
 import { W, FH, STAGE, row, PLACES } from './tower.js';
-import { drawDive, canopy } from './dive-art.js';
+import { drawDive, drawGulper, wingBar, canopy } from './dive-art.js';
 import { KINDS, dragon } from './dragon.js';
 import { palette, dress } from './wardrobe.js';
 const ink = '#2b0d16';
@@ -65,8 +65,8 @@ export function play(canvas, tower, { art, kind, wear, egg, flame, onEvents, onF
   };
   const lesson = key => [key === 'Jump' ? 'Tap Jump' : `${key} to jump`, `${key} again in the air!`, `Hold ${key} to float`];
   function tip() { // what the jump button does right now, until she has the hang of it
-    const key = input.touch ? 'Jump' : 'SPACE'; if (tower.on || tower.open) return '';
-    if (tower.dive) return taught.glide < 4 ? `Hold ${key} to float!` : '';
+    const key = input.touch ? 'Jump' : 'SPACE'; if (tower.dive && !tower.on && tower.gulper?.near && tower.gulper.y - tower.y < 280) return 'Drop!'; if (tower.on || tower.open) return '';
+    if (tower.dive) return tower.spent ? (input.hold ? `Wings are tired! Let go of ${key}` : '') : taught.glide < 4 ? `Hold ${key} to float!` : '';
     if (tower.flap && tower.vy < 260 && taught.flap < 5) return `${key} again: double jump!`;
     return !tower.flap && tower.vy < 60 && taught.glide < 5 ? `Hold ${key} to float!` : '';
   }
@@ -117,11 +117,12 @@ export function play(canvas, tower, { art, kind, wear, egg, flame, onEvents, onF
     const air = !tower.on, beat = wing > 0 || (air && input.hold && tower.vy < 0 && Math.sin(now * 18) > 0), open = tower.open, im = air && !open ? (beat ? down : up) : sit, blink = tower.safe > 0 && Math.sin(now * 40) > 0;
     if (im.ready) {
       g.save(); g.translate(X(tower.x), Y(tower.y)); g.scale(tower.face, 1); if (blink) g.globalAlpha = .4;
-      if (open) { const q = Math.min(1, (now - openAt) / .22); canopy(g, k, wingColor, dark, calm ? 0 : Math.sin(now * 2.4) * .07, calm ? 1 : q < .7 ? q * 1.6 : 1.12 - (q - .7) * .4); }
+      if (open) { const q = Math.min(1, (now - openAt) / .22); canopy(g, k, wingColor, dark, calm ? 0 : tower.dive && tower.wings < .35 ? Math.sin(now * 34) * .1 : Math.sin(now * 2.4) * .07, calm ? 1 : q < .7 ? q * 1.6 : 1.12 - (q - .7) * .4); }
       if (tower.flame > 0) { const n = 1 - Math.abs(tower.flame / .28 - .5) * 2, len = (70 + 90 * n) * k, y = (egg ? -30 : air ? -52 : -66) * k, x0 = (egg ? 18 : 50) * k; for (const [c, m] of [['#fff1dc', 1], [flame, .66]]) { g.fillStyle = c; g.beginPath(); g.moveTo(x0, y); g.quadraticCurveTo(x0 + len * m * .5, y - 34 * k * m, x0 + len * m, y - 14 * k * m); g.quadraticCurveTo(x0 + len * m * .8, y, x0 + len * m, y + 16 * k * m); g.quadraticCurveTo(x0 + len * m * .5, y + 28 * k * m, x0, y + 5 * k); g.fill(); } }
       if (air && !egg && !open) { if (!calm) g.rotate(Math.max(-.35, Math.min(.35, -tower.vy / 1900))); const w = 150 * k; g.drawImage(im, -w * .55, -w * .44, w, w / 2); }
       else { const h = (egg ? 66 : 100) * k, w = h * 1.6; if (egg && air && !calm) g.rotate(open ? 0 : tower.vx / 900 * tower.face); g.drawImage(im, -w * (egg ? .5 : .43), -h * .95, w, h); }
       g.restore();
+      if (tower.dive) { wingBar(g, X(tower.x), Y(tower.y) + 12 * k, k, tower); drawGulper(g, tower, { X, Y, k, now, calm }); }
       const t = tip(); if (t) label(t, X(tower.x), Y(tower.y) - (egg ? 84 : 118) * k, 19, '#ffd34d', true);
     }
   }
@@ -129,7 +130,7 @@ export function play(canvas, tower, { art, kind, wear, egg, flame, onEvents, onF
     raf = requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (paused) return;
     left += dt; now += dt; const events = [];
     while (left >= 1 / 120) { left -= 1 / 120; events.push(...tower.step(1 / 120, input)); input.press = input.fire = false; }
-    for (const e of events) { if (e === 'flap' || e === 'jump') { wing = .16; puff(6, '#fff1dc', 60); } if (e === 'flap' && !tower.dive) { taught.flap++; puff(16, '#35d6c0', 120); } if (e === 'glide' || (e === 'flap' && tower.dive)) { taught.glide++; openAt = now; } if (e === 'rescue') { puff(24, '#fff1dc', 260); taught.flap = Math.min(taught.flap, 2); taught.glide = Math.min(taught.glide, 2); } if (e === 'gem') puff(14, '#35d6c0', 240); if (e === 'camp' || e === 'spring' || e === 'lift') puff(18, '#ffd34d', 300); if (e === 'bump') puff(8, '#fff1dc', 200); }
+    for (const e of events) { if (e === 'flap' || e === 'jump') { wing = .16; puff(6, '#fff1dc', 60); } if (e === 'flap' && !tower.dive) { taught.flap++; puff(16, '#35d6c0', 120); } if (e === 'glide' || (e === 'flap' && tower.dive)) { taught.glide++; openAt = now; } if (e === 'tired') puff(12, '#8d8792', 120); if (e === 'rescue') { puff(24, '#fff1dc', 260); taught.flap = Math.min(taught.flap, 2); taught.glide = Math.min(taught.glide, 2); } if (e === 'gem') puff(14, '#35d6c0', 240); if (e === 'camp' || e === 'spring' || e === 'lift') puff(18, '#ffd34d', 300); if (e === 'bump') puff(8, '#fff1dc', 200); }
     for (const p of tower.pops.splice(0)) for (const c of ['#ff4f9a', '#ffd34d', '#35d6c0']) puff(8, c, 320, p.x, p.y);
     wing -= dt; for (const p of bits) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 500 * dt; } while (bits.length && bits[0].t <= 0) bits.shift();
     const e = Math.min(1, dt * 5); cx = tower.x; view += ((view === null ? 0 : mid()) - view) * e; cy += (tower.y - cy) * Math.min(1, dt * 6); draw(); onFrame(); if (events.length) onEvents(events);
