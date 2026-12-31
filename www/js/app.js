@@ -411,6 +411,9 @@ for (const [type, down] of [['pointerdown', true], ['pointerup', false], ['point
   const b = e.target.closest?.('[data-pad]'); if (!b) return;
   if (down) { e.preventDefault(); b.setPointerCapture(e.pointerId); if (game) game.input.touch = true; } pad(b.dataset.pad, down);
 });
+// Never zoom. iPads ignore the viewport setting, so pinches and double taps are refused here and by touch-action in the CSS.
+for (const type of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(type, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
 app.addEventListener('contextmenu', e => { if (view === 'tower') e.preventDefault(); });
 addEventListener('keyup', e => { const k = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (k) pad(k, false); });
 addEventListener('blur', () => { letGo(); for (const k of ['left', 'right', 'jump']) pad(k, false); });
