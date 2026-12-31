@@ -1,0 +1,71 @@
+// Pure spelling logic. No screen, storage or speech code, so it can move to any platform.
+export const GAPS = [0, 1, 3, 7, 14, 30]; // days until a word returns, by box
+export const MASTERED = 3;
+
+export const dayKey = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export function addDays(key, n) {
+  const [y, m, d] = key.split('-').map(Number);
+  return dayKey(new Date(y, m - 1, d + n));
+}
+export const clean = s => s.normalize('NFC').replace(/[\u2018\u2019]/g, "'").trim().replace(/\s+/g, ' ');
+export const id = w => clean(w).toLowerCase();
+export const isRight = (word, typed) => id(word) === id(typed);
+
+// Each letter of the word, marked true where the attempt had it in order.
+export function compare(word, typed) {
+  const a = id(word), b = id(typed);
+  const t = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+  const ok = Array(a.length).fill(false);
+  for (let i = 0, j = 0; i < a.length && j < b.length;) {
+    if (a[i] === b[j]) { ok[i] = true; i++; j++; }
+    else if (t[i + 1][j] >= t[i][j + 1]) i++;
+    else j++;
+  }
+  return [...clean(word)].map((ch, i) => ({ ch, ok: ok[i] }));
+}
+
+// Repeats on the same day do not raise a word: it has to be remembered later.
+export function record(entry, right, today) {
+  const e = entry || { box: 0, due: today, right: 0, wrong: 0 };
+  let { box, due } = e;
+  if (!right) { box = 0; due = addDays(today, 1); }
+  else if (!entry || due <= today) { box = Math.min(box + 1, GAPS.length - 1); due = addDays(today, GAPS[box]); }
+  return { box, due, right: e.right + (right ? 1 : 0), wrong: e.wrong + (right ? 0 : 1) };
+}
+export const dueWords = (words, progress, today) =>
+  words.filter(x => progress[id(x.w)] && progress[id(x.w)].due <= today);
+export const mastered = (words, progress) =>
+  words.filter(x => (progress[id(x.w)]?.box || 0) >= MASTERED).length;
+
+export function shuffle(list, rnd = Math.random) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+// Due words first, then new ones, then the rest.
+export function pickRound(words, progress, today, size = 10, rnd) {
+  const rank = x => { const p = progress[id(x.w)]; return !p ? 1 : p.due <= today ? 0 : 2 + p.box; };
+  return shuffle(shuffle(words, rnd).sort((a, b) => rank(a) - rank(b)).slice(0, size), rnd);
+}
+// One word per line, or commas. "their: They lost their hats." adds a sentence.
+export function parseWords(text) {
+  const seen = new Set(), out = [];
+  for (const line of text.split(/\n/)) {
+    const at = line.indexOf(':');
+    const parts = at > 0 ? [[line.slice(0, at), line.slice(at + 1)]] : line.split(/[,;]/).map(w => [w, '']);
+    for (let [w, s] of parts) {
+      w = clean(w.replace(/^\s*(\d+[.)]|[-*\u2022])\s*/, '')).replace(/[^\p{L}' -]/gu, '').trim();
+      if (!w || w.length > 40 || seen.has(id(w))) continue;
+      seen.add(id(w)); out.push({ w, s: clean(s) });
+    }
+  }
+  return out;
+}
+export function blank(sentence, word) {
+  const esc = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return sentence.replace(new RegExp(`(?<!\\p{L})${esc}(?!\\p{L})`, 'giu'), '_____');
+}
