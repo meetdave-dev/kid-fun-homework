@@ -20,6 +20,7 @@ test('every bank word and sentence has a recording', () => {
     assert(fs.statSync(new URL(`../www/audio/${w.toLowerCase()}${end}.mp3`, import.meta.url)).size > 2000, w + end);
 });
 import * as T from '../www/js/tower.js';
+import { Dive, DW } from '../www/js/dive.js';
 // A simple robot plays the real physics. Every floor must be possible, and three words must buy a good long run.
 test('a robot can cross and climb 60 floors, and bosses block the way', () => {
   const s = T.newTower(), t = new T.Tower(s); let used = 0, bumps = 0, pops = 0, was, at = t.on, from = 0;
@@ -39,6 +40,19 @@ test('a robot can cross and climb 60 floors, and bosses block the way', () => {
   }
   console.log(`# robot: ${used} energy for 60 floors, ${s.gems} gems, ${pops} pops, ${bumps} bumps`);
   assert(used < 60 * 6);
+});
+test('a robot can dive to every boss without losing all its hearts', () => {
+  for (const cleared of [1, 3, 5, 7, 9, 11]) {
+    const s = { ...T.newTower(), cleared, camp: cleared * 10, best: cleared * 10, energy: 60 }, t = new Dive(s); let done = false, hits = 0, again = 0, n = 0;
+    const start = s.energy; let used = 0;
+    for (; !done && n < 120 * 180; n++) {
+      const h = t.map.hazards.filter(h => h.y < t.y + 75).sort((a, b) => b.y - a.y)[0], gx = t.on ? (h && h.safe < DW / 2 ? 200 : DW - 200) : h ? h.safe : DW / 2, dx = gx - t.x, was = s.energy;
+      const ev = t.step(1 / 120, { left: dx < -8, right: dx > 8, hold: true, press: false, fire: n % 50 === 0 }); used += Math.max(0, was - s.energy); if (s.energy < 1) s.energy = 60;
+      if (ev.includes('bump')) hits++; if (ev.includes('again')) again++; if (ev.includes('boss')) done = true;
+    }
+    console.log(`# dive ${cleared}: ${Math.round(n / 120)}s, ${hits} hits, ${again} restarts, ${Math.round(used)} energy`);
+    assert(done, `dive ${cleared} never reached the boss`); assert(again === 0 && hits <= 3, `dive ${cleared}: ${hits} hits`); assert.equal(s.camp, t.lock);
+  }
 });
 test('no gap is wider than a jump and flap', () => {
   for (let f = 1; f < 200; f++) { const r = T.row(f); for (let i = 1; i < r.isles.length; i++) { const a = r.isles[i - 1], b = r.isles[i]; assert(Math.abs(a.x - b.x) - a.w / 2 - b.w / 2 + a.amp + b.amp < 290, `floor ${f}`); } }

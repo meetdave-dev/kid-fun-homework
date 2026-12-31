@@ -14,21 +14,6 @@ export const store = {
     try { localStorage.setItem(KEY, JSON.stringify(data)); this.lasting = true; } catch { this.lasting = false; }
   }
 };
-// The secret word screen. This keeps casual visitors out; it is not real security,
-// because everything a web page contains can be read by someone determined.
-const WORD = 'aba4cc9b8af82df5d4efaade764d6a77466453f3e4156bb0b4e489710516b1c3'; // SHA-256 of the word, in lower case
-const GATE = 'spelling-press-open';
-let opened = false;
-export const gate = {
-  isOpen() { try { return opened || localStorage.getItem(GATE) === WORD; } catch { return opened; } },
-  async tryWord(text) {
-    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text.trim().toLowerCase()));
-    if ([...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('') !== WORD) return false;
-    opened = true;
-    try { localStorage.setItem(GATE, WORD); } catch { }
-    return true;
-  }
-};
 // Speech. Built-in words play recordings from audio/; anything else uses the device's own voice.
 const synth = globalThis.speechSynthesis;
 const player = new Audio();
@@ -68,7 +53,7 @@ export const speech = {
   stop() { turn++; player.pause(); synth?.cancel(); }
 };
 // Small game sounds, made on the spot. Start, end (Hz), seconds.
-const NOTES = { jump: [300, 520, .1], flap: [220, 420, .12], land: [150, 90, .06], gem: [900, 1500, .14], spring: [250, 900, .22], lift: [260, 1100, .4], fire: [420, 110, .22], pop: [700, 1300, .1], bump: [200, 90, .18], camp: [520, 1040, .35], hit: [500, 90, .3], hurt: [160, 60, .35] };
+const NOTES = { jump: [300, 520, .1], flap: [220, 420, .12], land: [150, 90, .06], gem: [900, 1500, .14], spring: [250, 900, .22], lift: [260, 1100, .4], fire: [420, 110, .22], pop: [700, 1300, .1], bump: [200, 90, .18], again: [400, 80, .5], camp: [520, 1040, .35], hit: [500, 90, .3], hurt: [160, 60, .35] };
 // Little tunes: notes in Hz, played one after another
 const TUNES = { right: [523, 659, 784, 1047], retry: [440, 554, 659], fanfare: [523, 523, 659, 784, 659, 784, 1047, 1319] };
 let audio;
@@ -97,4 +82,3 @@ function tune(notes) {
   } catch { }
 }
 if (speech.available) synth.getVoices();
-export const copy = text => navigator.clipboard.writeText(text);

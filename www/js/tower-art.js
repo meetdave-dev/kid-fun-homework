@@ -1,5 +1,6 @@
 // Draws the tower on a canvas, plus the original boss art.
 import { W, FH, STAGE, row, PLACES } from './tower.js';
+import { drawDive, canopy } from './dive-art.js';
 import { KINDS, dragon } from './dragon.js';
 const ink = '#2b0d16';
 export const THEMES = [['#ffc56e', '#f4683f', '#c43a35', '#7a1b2c', '#ff9d55'], ['#dff4ff', '#7fc4ea', '#5a9cc9', '#2f5f8f', '#ffffff'], ['#9ff0d8', '#149a9e', '#0f7580', '#0b4c5c', '#ffd98a'], ['#aab6e8', '#4a5ba6', '#34427f', '#232c5c', '#ffe14d'], ['#5b2a63', '#25102f', '#8c3f78', '#4d1f55', '#ffd34d']]; // sky top, sky low, far wall, stone, edge
@@ -54,10 +55,12 @@ export function play(canvas, tower, { art, kind, egg, flame, onEvents, onFrame }
   const size = () => { const r = canvas.getBoundingClientRect(), d = Math.min(1.5, devicePixelRatio || 1); width = r.width; height = r.height; canvas.width = width * d; canvas.height = height * d; k = Math.min(height / 540, Math.max(width / 760, .62)); g.setTransform(d, 0, 0, d, 0, 0); };
   const ro = new ResizeObserver(() => { size(); draw(); }); ro.observe(canvas); size();
   const puff = (n, c, vy, x = tower.x, y = tower.y + 8) => { if (!calm) for (let i = 0; i < n; i++) bits.push({ x, y, vx: (Math.random() - .5) * 260, vy: Math.random() * vy, t: .6, c }); };
-  const mid = () => Math.max(width / 2 / k - 30, Math.min(W + 30 - width / 2 / k, cx + tower.face * 50));
+  const mid = () => width / k > tower.width + 60 ? tower.width / 2 : Math.max(width / 2 / k - 30, Math.min(tower.width + 30 - width / 2 / k, cx + tower.face * 50));
+  function gem(gx, gy) { const d = 14 * k; g.fillStyle = '#fff1dc'; g.strokeStyle = ink; g.lineWidth = 2.5 * k; g.beginPath(); g.moveTo(gx, gy - d * 1.2); g.lineTo(gx + d, gy); g.lineTo(gx, gy + d * 1.2); g.lineTo(gx - d, gy); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#35d6c0'; g.beginPath(); g.moveTo(gx, gy - d * .7); g.lineTo(gx + d * .6, gy); g.lineTo(gx, gy + d * .7); g.fill(); }
+  const [, , , dark, , wingColor] = KINDS.find(q => q[0] === kind) || KINDS[0];
   function draw() {
-    const z = placeOf(Math.max(1, tower.floor)), [a, b, far, stone, edge] = THEMES[z]; view = view === null ? mid() : view;
-    const X = x => width / 2 + (x - view) * k, Y = y => height * .68 - (y - cy) * k;
+    const z = placeOf(Math.max(1, tower.dive ? tower.map.start + 1 : tower.floor)), [a, b, far, stone, edge] = THEMES[z]; view = view === null ? mid() : view;
+    const X = x => width / 2 + (x - view) * k, Y = y => height * (tower.dive ? .36 : .68) - (y - cy) * k;
     const sky = g.createLinearGradient(0, 0, 0, height); sky.addColorStop(0, a); sky.addColorStop(1, b); g.fillStyle = sky; g.fillRect(0, 0, width, height);
     const pic = scene(z), h = Math.max(height, width / 2.6), w = h * 2, shift = -(view * k * .28); // slides slowly, mirrored so it never ends
     if (pic.ready) for (let i = Math.floor(-shift / w); i * w + shift < width; i++) { const x = i * w + shift; g.save(); if (i & 1) { g.translate(x + w, 0); g.scale(-1, 1); } else g.translate(x, 0); g.drawImage(pic, 0, height - h, w + 1, h); g.restore(); }
@@ -69,7 +72,8 @@ export function play(canvas, tower, { art, kind, egg, flame, onEvents, onFrame }
     const [dust, fall] = DUST[z]; g.fillStyle = dust; g.globalAlpha = .7;
     for (let i = 0; i < 34; i++) { const x = ((i * 173 - view * k * .5 + (calm ? 0 : Math.sin(now * .8 + i) * 18)) % width + width) % width, y = ((i * 97 + (cy * k * .5) - (calm ? 0 : now * fall * (1 + i % 3 * .4))) % height + height) % height, r = (1.5 + i % 3) * k; if (z === 3) g.fillRect(x, y, 1.5, 14 * k); else { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }
     g.globalAlpha = 1;
-    for (let f = Math.max(0, Math.floor(cy / FH) - 2); f <= Math.floor(cy / FH) + 3 && f <= tower.lock; f++) {
+    if (tower.dive) { drawDive(g, tower, { X, Y, k, now, width, height, calm, stone, edge }); for (const m of tower.map.gems) if (!tower.s.got.includes(m.id)) gem(X(m.x), Y(m.y + (calm ? 0 : Math.sin(now * 3 + m.id) * 5))); }
+    else for (let f = Math.max(0, Math.floor(cy / FH) - 2); f <= Math.floor(cy / FH) + 3 && f <= tower.lock; f++) {
       const r = row(f), base = f * FH;
       if (f < tower.lock) { // the way up
         const l = r.lift, x = X(l.x);
@@ -87,7 +91,7 @@ export function play(canvas, tower, { art, kind, egg, flame, onEvents, onFrame }
       if (f < tower.lock && r.lift.type === 'spring') { const x = X(r.lift.x), y = Y(base); g.strokeStyle = ink; g.lineWidth = 4 * k; g.beginPath(); for (let i = 0; i < 4; i++) g.lineTo(x + (i & 1 ? 12 : -12) * k, y - i * 6 * k); g.stroke(); g.fillStyle = '#ffd34d'; g.lineWidth = 2.5 * k; g.beginPath(); g.roundRect(x - 32 * k, y - 28 * k, 64 * k, 11 * k, 5 * k); g.fill(); g.stroke(); }
       const sx = X(W - r.lift.x + r.dir * 78), sy = Y(base); g.fillStyle = ink; g.fillRect(sx - 3 * k, sy - 52 * k, 6 * k, 52 * k); // signpost: floor number and direction
       g.fillStyle = r.camp && f <= tower.s.camp ? '#35d6c0' : '#fff1dc'; g.strokeStyle = ink; g.lineWidth = 2.5 * k; g.beginPath(); const q = r.dir * k; g.moveTo(sx - 26 * q, sy - 70 * k); g.lineTo(sx + 20 * q, sy - 70 * k); g.lineTo(sx + 38 * q, sy - 55 * k); g.lineTo(sx + 20 * q, sy - 40 * k); g.lineTo(sx - 26 * q, sy - 40 * k); g.closePath(); g.fill(); g.stroke(); g.fillStyle = ink; g.font = `800 ${17 * k}px Lexend,sans-serif`; g.textAlign = 'center'; g.fillText(f, sx, sy - 49 * k);
-      for (const m of r.gems) if (!tower.s.got.includes(m.id)) { const gx = X(m.x), gy = Y(m.y + (calm ? 0 : Math.sin(now * 3 + m.id) * 5)), d = 14 * k; g.fillStyle = '#fff1dc'; g.strokeStyle = ink; g.lineWidth = 2.5 * k; g.beginPath(); g.moveTo(gx, gy - d * 1.2); g.lineTo(gx + d, gy); g.lineTo(gx, gy + d * 1.2); g.lineTo(gx - d, gy); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#35d6c0'; g.beginPath(); g.moveTo(gx, gy - d * .7); g.lineTo(gx + d * .6, gy); g.lineTo(gx, gy + d * .7); g.fill(); }
+      for (const m of r.gems) if (!tower.s.got.includes(m.id)) gem(X(m.x), Y(m.y + (calm ? 0 : Math.sin(now * 3 + m.id) * 5)));
       for (const e of r.foes) if (!tower.popped.has(e.id) && !tower.gone(e.isle)) { // grumbles: round, cross and easy to pop
         const x = X(tower.foeX(e)), hop = calm ? 0 : Math.abs(Math.sin(now * 6 + e.phase)) * 5, y = Y(e.isle.y + hop), s = 20 * k; g.fillStyle = ['#8a3fae', '#5a6fc4', '#e0663a', '#3fa35a', '#c03f7c'][z]; g.strokeStyle = ink; g.lineWidth = 2.5 * k;
         g.beginPath(); g.moveTo(x - s, y); g.quadraticCurveTo(x - s * 1.15, y - s * 1.7, x, y - s * 1.75); g.quadraticCurveTo(x + s * 1.15, y - s * 1.7, x + s, y); g.closePath(); g.fill(); g.stroke();
@@ -95,11 +99,12 @@ export function play(canvas, tower, { art, kind, egg, flame, onEvents, onFrame }
         g.fillStyle = '#fff'; g.beginPath(); g.arc(x - s * .36, y - s, s * .3, 0, 7); g.arc(x + s * .36, y - s, s * .3, 0, 7); g.fill(); g.fillStyle = ink; g.beginPath(); g.arc(x - s * .3, y - s * .95, s * .13, 0, 7); g.arc(x + s * .3, y - s * .95, s * .13, 0, 7); g.fill(); g.lineWidth = 3 * k; g.beginPath(); g.moveTo(x - s * .7, y - s * 1.4); g.lineTo(x - s * .15, y - s * 1.2); g.moveTo(x + s * .7, y - s * 1.4); g.lineTo(x + s * .15, y - s * 1.2); g.moveTo(x - s * .3, y - s * .4); g.quadraticCurveTo(x, y - s * .65, x + s * .3, y - s * .4); g.stroke(); }
     }
     for (const p of bits) { g.globalAlpha = Math.max(0, Math.min(1, p.t * 2)); g.fillStyle = p.c; g.fillRect(X(p.x) - 4 * k, Y(p.y) - 4 * k, 8 * k, 8 * k); } g.globalAlpha = 1;
-    const air = !tower.on, beat = wing > 0 || (air && input.hold && tower.vy < 0 && Math.sin(now * 18) > 0), im = air ? (beat ? down : up) : sit, blink = tower.safe > 0 && Math.sin(now * 40) > 0;
+    const air = !tower.on, beat = wing > 0 || (air && input.hold && tower.vy < 0 && Math.sin(now * 18) > 0), open = tower.dive && tower.open, im = air && !open ? (beat ? down : up) : sit, blink = tower.safe > 0 && Math.sin(now * 40) > 0;
     if (im.ready) {
       g.save(); g.translate(X(tower.x), Y(tower.y)); g.scale(tower.face, 1); if (blink) g.globalAlpha = .4;
+      if (open) canopy(g, k, wingColor, dark, calm ? 0 : Math.sin(now * 2.4) * .07);
       if (tower.flame > 0) { const n = 1 - Math.abs(tower.flame / .28 - .5) * 2, len = (70 + 90 * n) * k, y = (egg ? -30 : air ? -52 : -66) * k, x0 = (egg ? 18 : 50) * k; for (const [c, m] of [['#fff1dc', 1], [flame, .66]]) { g.fillStyle = c; g.beginPath(); g.moveTo(x0, y); g.quadraticCurveTo(x0 + len * m * .5, y - 34 * k * m, x0 + len * m, y - 14 * k * m); g.quadraticCurveTo(x0 + len * m * .8, y, x0 + len * m, y + 16 * k * m); g.quadraticCurveTo(x0 + len * m * .5, y + 28 * k * m, x0, y + 5 * k); g.fill(); } }
-      if (air && !egg) { if (!calm) g.rotate(Math.max(-.35, Math.min(.35, -tower.vy / 1900))); const w = 150 * k; g.drawImage(im, -w * .55, -w * .44, w, w / 2); }
+      if (air && !egg && !open) { if (!calm) g.rotate(Math.max(-.35, Math.min(.35, -tower.vy / 1900))); const w = 150 * k; g.drawImage(im, -w * .55, -w * .44, w, w / 2); }
       else { const h = (egg ? 66 : 100) * k, w = h * 1.6; if (egg && air && !calm) g.rotate(tower.vx / 900 * tower.face); g.drawImage(im, -w * (egg ? .5 : .43), -h * .95, w, h); }
       g.restore();
     }

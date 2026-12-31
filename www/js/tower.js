@@ -4,13 +4,14 @@ export const W = 1500, FH = 280, STAGE = 10, CAMP = 5, MAX_ENERGY = 60, SHIELDS 
 export const FLAMES = [['Sea fire', '#35d6c0', 0], ['Gold fire', '#ffc21a', 15], ['Rose fire', '#ff4f9a', 30], ['Ice fire', '#6fc8ff', 50], ['Shadow fire', '#7a3fd0', 80]]; // name, color, gems
 export const PLACES = ['Ember Gate', 'Frost Halls', 'Sunken Stair', 'Storm Spire', 'Star Crown'];
 export const BOSSES = ['Old Cinderjaw', 'Grimfrost', 'Inkmaw', 'Thunderhead', 'The Nightwarden'];
+export const goesDown = cleared => cleared % 2 === 1; // up to one boss, then down to the next
 export const newTower = () => ({ camp: 0, best: 0, energy: 30, gems: 0, cleared: 0, got: [], flame: 0, flames: [0] });
 export const bossHearts = cleared => Math.min(4 + cleared, 8);
 export const isTricky = (word, entry) => word.length >= 10 || (entry?.wrong || 0) > 0;
 export const fuelFor = (right, tricky) => right ? (tricky ? 16 : 12) : 0;
 export const addEnergy = (s, n) => { s.energy = Math.min(MAX_ENERGY, s.energy + n); };
 
-function rng(seed) { let a = seed * 2654435761 >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+export function rng(seed) { let a = seed * 2654435761 >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const made = new Map(), EDGE = 120;
 export const entry = f => f % 2 ? W - EDGE : EDGE; // even floors run right, odd floors run left
 export function row(f) { // the same tower every time, on every device
@@ -40,7 +41,7 @@ export function row(f) { // the same tower every time, on every device
 
 export class Tower {
   constructor(saved) {
-    this.s = saved; this.x = entry(saved.camp); this.y = saved.camp * FH; this.vx = this.vy = 0; this.face = row(saved.camp).dir;
+    this.s = saved; this.stage = saved.cleared; this.width = W; this.x = entry(saved.camp); this.y = saved.camp * FH; this.vx = this.vy = 0; this.face = row(saved.camp).dir;
     this.on = row(saved.camp).isles[0]; this.time = 0; this.flap = true; this.crumbled = new Map(); this.air = 0; this.want = 0; this.told = ''; this.begun = false;
     this.popped = new Set(); this.pops = []; this.cool = 0; this.safe = 0; this.flame = 0;
   }

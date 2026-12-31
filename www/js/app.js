@@ -1,16 +1,17 @@
 import * as E from './engine.js';
 import { KINDS, STAGES, stageOf, dragon } from './dragon.js';
 import * as T from './tower.js';
+import { Dive, HEARTS } from './dive.js';
 import { boss, play, placeOf } from './tower-art.js';
 import * as S from './sync.js';
 import { cloud } from './cloud.js';
-import { store, gate, speech, sfx, copy } from './platform.js';
+import { store, speech, sfx } from './platform.js';
 
 const app = document.getElementById('app');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const fresh = () => ({ version: 1, players: [], lists: [] });
-let bank, data, view = 'who', player, round, editing = null, note = '', arm = '';
+let bank, data, view = 'gate', player, round, editing = null, note = '', arm = '';
 
 // Signed in: acct is set and data holds just that one player. Otherwise data is this device's own.
 let acct = null, device;
@@ -51,9 +52,10 @@ async function enter(uid) { // after signing in, or on opening the app while sig
   acct = { uid, seen: {}, asked: had?.asked, status: 'Saving…' }; climb = null;
   data = { version: 1, players: had?.player ? [had.player] : [], lists: had?.lists || [], deleted: had?.deleted || {} }; player = data.players[0];
   if (player) S.stamp({ player }, acct.seen, player.tower?.at);
-  if (player && acct.asked) { go('home'); return sync(); }
-  await sync();
+  const a = acct, back = player && a.asked; if (back) go('home');
+  await sync(); if (acct !== a) return;
   if (acct.denied) { await leave(); note = 'That Google account isn\'t on the list. Try the other one, or ask a grown-up.'; return draw(true); }
+  if (back) return;
   if (!acct.reached && !player) { await leave(); note = 'Could not reach your saved game. Check the internet and try again.'; return draw(true); }
   if (!acct.asked && device.players.some(p => !p.claimed)) return go('link');
   acct.asked = true; if (player) keep(); go(player ? 'home' : 'newme');
@@ -95,7 +97,7 @@ const google = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="tru
 const screens = {
   gate() {
     return `<section class="hero scene">${peaks}<div class="wrap duo"><div class="stack"><h1>Halt! Who goes there?</h1><div><button class="go big google" data-act="signin">${google} Sign in with Google</button></div>
-      <p role="status" ${note ? '' : 'hidden'}>${esc(note)}</p><div><button data-act="local">Play on this device only</button></div></div>${dragon('cinder', 3)}</div></section>`;
+      <p role="status" ${note ? '' : 'hidden'}>${esc(note)}</p></div>${dragon('cinder', 3)}</div></section>`;
   },
   link() {
     return `<section class="hero scene">${peaks}<div class="wrap stack"><h1>Which one is you?</h1><p>These players are saved on this device. Pick yours to add it to your account.</p></div></section>
@@ -106,28 +108,15 @@ const screens = {
       <form id="newme" class="wrap stack"><div class="pair"><label>Name or nickname<input id="mname" maxlength="20" autocomplete="off"></label><label>Level<select id="mlevel">${levelOptions('a')}</select></label><label>Dragon<select id="mdragon">${kindOptions(KINDS[0][0])}</select></label></div>
       <div class="row"><button class="go">Start</button><button type="button" data-act="signout">Sign out</button><span role="status" class="bad"></span></div></form>`;
   },
-  word() {
-    return `<section class="hero scene">${peaks}<div class="wrap duo"><form id="gate" class="stack"><h1>Halt! Who goes there?</h1><label>Secret word<input id="secret" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
-      <div class="row"><button class="go">Enter</button><button type="button" data-act="signinscreen">Back</button></div><p role="status" hidden></p></form>${dragon('cinder', 3)}</div></section>`;
-  },
-  who() {
-    if (!data.players.length) return `<section class="hero scene">${peaks}<div class="wrap duo"><div class="stack"><h1>Who's flying today?</h1>${blocks('spell')}</div>${dragon('cinder', 3, true)}</div></section>
-      <form id="setup" class="wrap stack"><p>Add a name for each speller. Names stay on this device.</p>
-      ${bank.levels.map((l, i) => `<div class="pair"><label>${i ? 'Second speller' : 'First speller'}<input id="n${i}" maxlength="20" autocomplete="off"></label><label>Level<select id="l${i}">${levelOptions(l.id)}</select></label><label>Dragon<select id="d${i}">${kindOptions(KINDS[i * 2][0])}</select></label></div>`).join('')}
-      <div class="row"><button class="go">Start spelling</button><span role="status" class="bad">${esc(note)}</span></div></form>`;
-    return `<section class="hero scene">${peaks}<div class="wrap duo"><div class="stack"><h1>Who's flying today?</h1>${blocks('spell')}</div>${dragon('cinder', 3, true)}</div></section>
-      <div class="wrap stack"><div class="grid">${data.players.map(p => `<button class="go flyer" data-act="pick" data-id="${p.id}">${pic(p)}<h2>${esc(p.name)}</h2>${level(p).name}</button>`).join('')}</div>
-      <div class="row"><button data-act="manage">Word lists and progress</button><button data-act="signinscreen">Sign in with Google</button></div></div>`;
-  },
   home() {
     const p = player, n = spelled(p), st = stageOf(n), up = STAGES[st + 1], today = E.dayKey(), due = E.dueWords(known(p), p.progress, today).length;
     const week = [6, 5, 4, 3, 2, 1, 0].map(n => E.addDays(today, -n));
     const name = k => new Date(...k.split('-').map((v, i) => v - (i === 1))).toLocaleDateString('en-US', { weekday: 'long' });
     return `<section class="hero scene">${peaks}<div class="wrap duo"><div class="stack"><h1>Hi, ${esc(p.name)}</h1>
       <p><strong>${esc(dname(p))}</strong>, ${STAGES[st][1].toLowerCase()}. ${up ? `Spell ${up[0] - n} more ${up[0] - n === 1 ? 'word' : 'words'} right to ${st ? 'grow' : 'hatch the egg'}.` : `${n} words spelled.`}</p>
-      <div><button class="go big" data-act="climb">${tower(p).best ? `Climb Dragon Tower: floor ${tower(p).camp}` : 'Climb Dragon Tower'}</button></div>
+      <div><button class="go big" data-act="climb">${tower(p).best ? `${T.goesDown(tower(p).cleared) ? 'Dive down' : 'Climb'} Dragon Tower: floor ${tower(p).camp}` : 'Climb Dragon Tower'}</button></div>
       <p>${due ? `${due} ${due === 1 ? 'word is' : 'words are'} ready to review.` : 'Nothing to review right now. Pick a list below.'}</p>
-      <div class="row">${due ? '<button data-act="review">Review words</button>' : ''}<button data-act="den">Dragon den</button>${acct ? '<button data-act="manage">Word lists</button><button data-act="signout">Sign out</button>' : '<button data-act="who">Switch speller</button>'}</div>${acct ? `<p id="sync" class="hint" role="status">${esc(acct.status)}</p>` : ''}
+      <div class="row">${due ? '<button data-act="review">Review words</button>' : ''}<button data-act="den">Dragon den</button><button data-act="manage">Word lists</button><button data-act="signout">Sign out</button></div>${acct ? `<p id="sync" class="hint" role="status">${esc(acct.status)}</p>` : ''}
       <div class="week">${week.map(k => `<span class="${p.days.includes(k) ? 'on' : ''}" role="img" aria-label="${name(k)}: ${p.days.includes(k) ? 'practiced' : 'no practice'}">${name(k)[0]}</span>`).join('')}</div></div>${pic(p)}</div></section>
       <div class="wrap stack"><h2>Word lists</h2><div class="grid">${allLists(p).map(l => { const m = E.mastered(l.words, p.progress); return `<article class="card"><h3>${esc(l.title)}</h3><p class="hint">${esc(l.tip || 'School list')}</p>
       <div class="bar"><i style="width:${100 * m / l.words.length}%"></i></div><p class="hint">${m} of ${l.words.length} mastered</p>
@@ -143,7 +132,7 @@ const screens = {
   },
   tower() {
     return `<section class="tower"><canvas id="sky" role="img" aria-label="Dragon Tower game"></canvas>
-      <div class="hud"><button data-act="leave">Leave</button><div class="info"><strong id="floor"></strong><div class="fuel"><i id="fuel"></i></div><span id="gems"></span></div><button data-act="fuel">Get energy</button></div>
+      <div class="hud"><button data-act="leave">Leave</button><div class="info"><strong id="floor"></strong><div class="fuel"><i id="fuel"></i></div><span id="gems"></span><span id="hearts"></span></div><button data-act="fuel">Get energy</button></div>
       <p id="toast" role="status"></p>
       <div class="pads"><button data-pad="left" aria-label="Left">◀</button><button data-pad="right" aria-label="Right">▶</button><button data-pad="fire" class="flame">Fire</button><button data-pad="jump" class="go">Jump</button></div>
       <div class="over" id="over" hidden></div></section>`;
@@ -156,8 +145,8 @@ const screens = {
   bossend() {
     const r = round, won = r.hearts <= 0, missed = r.results.filter(x => !x.right);
     return `<section class="stage"><div class="wrap">${won ? pic(player, true) : boss(r.boss)}<h1>${won ? `You beat ${T.BOSSES[r.boss % 5]}!` : `${T.BOSSES[r.boss % 5]} won this time`}</h1>
-      <p>${won ? `You earned 10 gems and a full tank. Next up: ${T.PLACES[tower(player).cleared % 5]}.` : 'Your spot in the tower is safe. Look these over, then try again.'}</p>${missed.length ? `<p>${missed.map(x => `<strong>${esc(x.w)}</strong>`).join(', ')}</p>` : ''}
-      <div class="row">${won ? '<button class="go" data-act="climb">Keep climbing</button>' : '<button class="go" data-act="fight">Fight again</button>'}<button data-act="home">Take a break</button></div></div></section>`;
+      <p>${won ? `You earned 10 gems and a full tank. Next up: ${T.goesDown(tower(player).cleared) ? 'a dive down through' : 'a climb up through'} ${T.PLACES[tower(player).cleared % 5]}.` : 'Your spot in the tower is safe. Look these over, then try again.'}</p>${missed.length ? `<p>${missed.map(x => `<strong>${esc(x.w)}</strong>`).join(', ')}</p>` : ''}
+      <div class="row">${won ? `<button class="go" data-act="climb">${T.goesDown(tower(player).cleared) ? 'Dive in' : 'Keep climbing'}</button>` : '<button class="go" data-act="fight">Fight again</button>'}<button data-act="home">Take a break</button></div></div></section>`;
   },
   round() {
     const r = round, x = r.words[r.i], s = x.s && E.blank(x.s, x.w);
@@ -182,7 +171,7 @@ const screens = {
     const e = data.lists.find(l => l.id === editing);
     return `<section class="hero"><div class="wrap row between"><h1>Lists and progress</h1><button data-act="who">Done</button></div></section><div class="wrap stack">
       <h2>${e ? 'Edit list' : 'Add a school list'}</h2><form id="listform" class="stack"><div class="pair"><label>List name<input id="ltitle" maxlength="60" placeholder="Week of January 4" value="${esc(e?.title || '')}"></label>
-      <label>For<select id="lplayer">${data.players.map(p => `<option value="${p.id}" ${e?.player === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}${acct ? '' : `<option value="all" ${e?.player === 'all' ? 'selected' : ''}>Everyone</option>`}</select></label></div>
+      <label>For<select id="lplayer">${data.players.map(p => `<option value="${p.id}" ${e?.player === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label></div>
       <label>Words<textarea id="lwords" spellcheck="true" placeholder="One word per line">${esc(e ? e.words.map(x => x.s ? `${x.w}: ${x.s}` : x.w).join('\n') : '')}</textarea></label>
       <p class="hint">For sound-alikes, add a sentence after a colon, like: their: They lost their hats.</p>
       <div class="row"><button class="go">${e ? 'Save changes' : 'Add list'}</button>${e ? '<button type="button" data-act="canceledit">Cancel</button>' : ''}<span role="status">${esc(note)}</span></div></form>
@@ -190,9 +179,7 @@ const screens = {
       <h2>Spellers</h2><div class="grid">${data.players.map(p => { const v = Object.entries(p.progress), hard = v.filter(([, x]) => x.wrong).sort((a, b) => b[1].wrong - a[1].wrong).slice(0, 8);
       return `<article class="card"><label>Name<input id="pn-${p.id}" data-name="${p.id}" maxlength="20" value="${esc(p.name)}"></label><label>Level<select id="pl-${p.id}" data-level="${p.id}">${levelOptions(p.level)}</select></label>
       <p>${v.length} words tried, ${v.filter(([, x]) => x.box >= E.MASTERED).length} mastered, ${p.days.length} ${p.days.length === 1 ? 'day' : 'days'} practiced</p><p class="hint">${hard.length ? 'Most missed: ' + hard.map(([w]) => esc(w)).join(', ') : 'No missed words yet.'}</p></article>`; }).join('')}</div>
-      ${acct ? '<p>Progress is saved to this Google account and follows it to other devices.</p>' : `<div><button data-act="addplayer">Add a speller</button></div>
-      <h2>Backup</h2><p>Progress lives on this device only. Copy a backup into Notes, or paste one here to restore it. Restoring replaces everything in the app.</p>
-      <label>Backup text<textarea id="backup" style="min-height:90px"></textarea></label><div class="row"><button data-act="backup">Copy backup</button><button data-act="restore">${arm === 'restore' ? 'Tap again to replace everything' : 'Restore'}</button></div>`}
+      <p>Progress is saved to this Google account and follows it to other devices.</p>
       ${store.lasting ? '' : '<p class="bad">This browser is blocking storage, so progress will be lost when the app closes.</p>'}</div>`;
   }
 };
@@ -215,21 +202,23 @@ function draw(top) {
 }
 function runTower() {
   const s = tower(player), at = i => document.getElementById(i), toast = t => { at('toast').textContent = t; clearTimeout(toast.t); toast.t = setTimeout(() => { if (at('toast')) at('toast').textContent = ''; }, 2600); };
-  climb ||= new T.Tower(s); climb.told = '';
+  if (climb?.stage !== s.cleared) climb = null;
+  climb ||= T.goesDown(s.cleared) ? new Dive(s) : new T.Tower(s); climb.told = '';
   const stage = stageOf(spelled(player));
   game = play(at('sky'), climb, { art: dragon(kind(player), stage), kind: kind(player), flame: T.FLAMES[s.flame][1], egg: stage === 0,
-    onFrame() { const f = climb.floor; at('floor').textContent = `Floor ${f}`; at('fuel').style.width = `${100 * s.energy / T.MAX_ENERGY}%`; at('gems').textContent = `${s.gems} gems`; },
+    onFrame() { const f = climb.floor; at('floor').textContent = `Floor ${f}`; at('fuel').style.width = `${100 * s.energy / T.MAX_ENERGY}%`; at('gems').textContent = `${s.gems} gems`; if (climb.dive && at('hearts').dataset.n !== `${climb.hearts}`) { at('hearts').dataset.n = climb.hearts; at('hearts').innerHTML = meter(climb.hearts, HEARTS, 'Hearts'); } },
     onEvents(list) {
       for (const e of list) {
         if (view !== 'tower') return;
         sfx(e);
         if (e === 'camp') toast(`Camp reached! +${T.CAMP_BONUS} energy. You can't fall below floor ${s.camp}.`);
+        if (e === 'again') toast('Ouch! Back to the ledge to try again.');
         if (e === 'boss') { save(); return go('bossintro'); }
-        if (e === 'empty') { save(); game.pause(true); at('over').hidden = false; at('over').innerHTML = `<h2>Out of energy</h2><p>Spell ${T.FUEL_WORDS} words to climb higher.</p><button class="go" data-act="fuel">Get energy</button>`; at('over').querySelector('button').focus(); }
+        if (e === 'empty') { save(); game.pause(true); at('over').hidden = false; at('over').innerHTML = `<h2>Out of energy</h2><p>Spell ${T.FUEL_WORDS} words to keep going.</p><button class="go" data-act="fuel">Get energy</button>`; at('over').querySelector('button').focus(); }
         if (e === 'gem' || e === 'camp') save();
       }
     } });
-  toast(climb.y < 1 ? 'Follow the signs! Arrows to move, space to jump, F for fire. Jump again in the air to flap, and hold to glide.' : T.PLACES[placeOf(climb.floor + 1)]);
+  toast(climb.dive ? 'Step off the ledge! Hold jump to float on your wings. Let go to drop faster.' : climb.y < 1 ? 'Follow the signs! Arrows to move, space to jump, F for fire. Jump again in the air to flap, and hold to glide.' : T.PLACES[placeOf(climb.floor + 1)]);
 }
 const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'jump', w: 'jump', ' ': 'jump', f: 'fire', x: 'fire', ArrowDown: 'fire' };
 function pad(name, down) { if (!game || game.paused) return; if (name === 'fire') { if (down) game.input.fire = true; } else if (name === 'jump') { if (down && !game.input.hold) game.input.press = true; game.input.hold = down; } else game.input[name] = down; }
@@ -292,8 +281,8 @@ function press(k) {
   document.getElementById('tray').innerHTML = tray();
 }
 const acts = {
-  who: () => { editing = null; go(acct ? 'home' : 'who'); }, home: () => { go('home'); if (acct && Date.now() - (acct.last || 0) > 30000) sync(); },
-  signinscreen: () => go('gate'), local: () => go(gate.isOpen() ? 'who' : 'word'), signout: () => leave(),
+  who: () => { editing = null; go('home'); }, home: () => { go('home'); if (acct && Date.now() - (acct.last || 0) > 30000) sync(); },
+  signout: () => leave(),
   signin: async () => {
     const b = document.querySelector('[data-act=signin]'), s = document.querySelector('[role=status]'); b.disabled = true; s.hidden = true;
     try { const uid = await cloud.signIn(); s.hidden = false; s.textContent = 'Finding your dragon…'; await enter(uid); }
@@ -314,7 +303,6 @@ const acts = {
   fuel: () => { save(); const words = towerWords(player, T.FUEL_WORDS); begin(words, 'fuel', { tricky: words.filter(x => T.isTricky(x.w, player.progress[E.id(x.w)])).map(x => E.id(x.w)) }); },
   fight: () => { const n = tower(player).cleared, h = T.bossHearts(n), words = towerWords(player, h + 2, true); begin(words, 'boss', { boss: n, hearts: h, max: h, shield: T.SHIELDS, tricky: words.filter(x => T.isTricky(x.w, player.progress[E.id(x.w)])).map(x => E.id(x.w)) }); },
   flame: i => { const s = tower(player), n = +i; if (!s.flames.includes(n)) { if (s.gems < T.FLAMES[n][2]) return; s.gems -= T.FLAMES[n][2]; s.flames.push(n); sfx('gem'); } s.flame = n; save(); draw(); },
-  pick: i => { climb = null; player = data.players.find(p => p.id === i); go('home'); },
   review: () => { const t = E.dayKey(); begin(E.pickRound(E.dueWords(known(player), player.progress, t), player.progress, t), 'practice'); },
   practice: i => begin(E.pickRound(allLists(player).find(l => l.id === i).words, player.progress, E.dayKey()), 'practice'),
   test: i => begin(E.shuffle(allLists(player).find(l => l.id === i).words), 'test'),
@@ -322,20 +310,11 @@ const acts = {
   say: () => say(), slow: () => say(0.65), sentence: () => speech.say(round.words[round.i].s, { name: recordedSentence(round.words[round.i]) }), next,
   retry: () => { round.miss = ''; round.typed = ''; round.msg = 'Now spell it from memory.'; draw(true); say(); },
   edit: i => { editing = i; go('manage'); }, canceledit: () => { editing = null; go('manage'); },
-  del: i => { if (arm !== i) arm = i; else { data.lists = data.lists.filter(l => l.id !== i); if (acct) data.deleted[i] = Date.now(); if (editing === i) editing = null; arm = ''; save(); } redraw(); },
-  addplayer: () => { data.players.push({ id: uid(), name: `Speller ${data.players.length + 1}`, level: 'a', progress: {}, days: [] }); save(); redraw(); },
-  backup: async () => { const f = document.getElementById('backup'); f.value = JSON.stringify(data); let m; try { await copy(f.value); m = 'Copied'; } catch { f.select(); m = 'Select the text and copy it'; } document.querySelector('[data-act=backup]').textContent = m; },
-  restore: () => {
-    let d; try { d = JSON.parse(document.getElementById('backup').value); } catch { }
-    const ok = d?.version === 1 && Array.isArray(d.lists) && d.lists.every(l => l.id && Array.isArray(l.words) && l.words.length && l.words.every(x => typeof x.w === 'string')) && Array.isArray(d.players) && d.players.every(p => p.id && typeof p.name === 'string' && p.progress && Array.isArray(p.days));
-    if (!ok) { document.querySelector('[data-act=restore]').textContent = 'That is not a backup'; return; }
-    if (arm !== 'restore') { arm = 'restore'; return redraw(); }
-    data = device = d; climb = null; save(); editing = null; go('who');
-  }
+  del: i => { if (arm !== i) arm = i; else { data.lists = data.lists.filter(l => l.id !== i); if (acct) data.deleted[i] = Date.now(); if (editing === i) editing = null; arm = ''; save(); } redraw(); }
 };
 // Redraw the lists page without losing half-typed text.
 function redraw() {
-  const keep = ['ltitle', 'lplayer', 'lwords', 'backup'].map(i => [i, document.getElementById(i)?.value]);
+  const keep = ['ltitle', 'lplayer', 'lwords'].map(i => [i, document.getElementById(i)?.value]);
   draw(); for (const [i, v] of keep) { const f = document.getElementById(i); if (f && v !== undefined) f.value = v; }
 }
 app.addEventListener('click', e => {
@@ -350,21 +329,11 @@ app.addEventListener('change', e => {
 });
 app.addEventListener('submit', async e => {
   e.preventDefault();
-  if (e.target.id === 'gate') {
-    const f = document.getElementById('secret'), s = document.querySelector('[role=status]');
-    if (await gate.tryWord(f.value)) return go('who');
-    s.hidden = false; s.textContent = 'The dragon shakes its head. Try again.'; f.select(); return;
-  }
   const val = i => document.getElementById(i).value.trim();
   if (e.target.id === 'newme') {
     const name = document.getElementById('mname').value.trim(); if (!name) { document.querySelector('.wrap [role=status].bad').textContent = 'Add a name.'; return; }
     player = { id: 'me', name, level: document.getElementById('mlevel').value, dragon: document.getElementById('mdragon').value, progress: {}, days: [], setAt: Date.now() };
     data.players = [player]; save(); return go('home');
-  }
-  if (e.target.id === 'setup') {
-    const made = bank.levels.map((_, i) => ({ id: uid(), name: val('n' + i), level: val('l' + i), dragon: val('d' + i), progress: {}, days: [] })).filter(p => p.name);
-    if (!made.length) { document.querySelector('[role=status]').textContent = 'Add at least one name.'; return; }
-    data.players = made; save(); return go('who');
   }
   const s = sentences(), words = E.parseWords(val('lwords')).map(x => ({ w: x.w, s: x.s || s.get(E.id(x.w)) || '' }));
   if (!words.length) { document.querySelector('[role=status]').textContent = 'Add at least one word.'; return; }
@@ -392,21 +361,13 @@ addEventListener('keydown', e => {
   if (e.key.length === 1 || e.key === 'Enter' || e.key === 'Backspace') { e.preventDefault(); press(e.key === '\u2019' ? "'" : e.key); }
 });
 
-async function start(state) {
+async function start() {
   bank = await (await fetch('words.json')).json();
   data = device = await store.load() || fresh();
   const uid = await cloud.user().catch(() => null);
   if (uid) return enter(uid);
-  player = data.players.find(p => p.id === state?.player);
-  if (player && state.round) { round = state.round; view = 'round'; }
-  else if (state?.view === 'manage') view = 'manage'; else if (player && state?.view !== 'who') view = state?.view === 'den' ? 'den' : 'home';
-  if (state?.editing && data.lists.some(l => l.id === state.editing)) editing = state.editing;
   view = 'gate';
   draw(true);
-  for (const [i, v] of state?.fields || []) { const f = document.getElementById(i); if (f) f.value = v; }
 }
-const boot = s => start(s).catch(() => { app.innerHTML = '<p class="wrap">The word lists did not load. Check the connection and open the app again.</p>'; });
-const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ view, player: player?.id, editing, round: view === 'round' ? round : null, fields: [...document.querySelectorAll('input,select,textarea')].map(f => [f.id, f.value]) }));
-if (hot?.ready) hot.ready(boot); else boot(hot?.data);
+start().catch(() => { app.innerHTML = '<p class="wrap">The word lists did not load. Check the connection and open the app again.</p>'; });
 if (self === top && 'serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(() => {});
