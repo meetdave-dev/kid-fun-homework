@@ -9,7 +9,7 @@ Spelling practice for iPad. Plain HTML, CSS and JavaScript with no build step.
 - `www/js/platform.js`: speech and storage. The only device-specific code.
 
 ## Voice
-`www/audio` holds a recording of every built-in word and sentence, made with the open-source Kokoro voice `am_michael`.
+`www/audio` holds a recording of every built-in word and sentence, made with the open-source Kokoro voice `af_heart`.
 After changing `words.json`, run `tools/record_voice.py` (`--only word,word` for a few). School words use the iPad's voice.
 
 ## How it fits together

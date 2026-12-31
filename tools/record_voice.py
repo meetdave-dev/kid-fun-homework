@@ -1,7 +1,7 @@
 """Record the built-in words and sentences with Kokoro, an open-source voice (Apache 2.0).
 
 pip install kokoro-onnx soundfile lameenc
-python tools/record_voice.py MODEL.onnx VOICES.bin OUT_DIR [--voice am_michael] [--shard 0/1] [--only word,word]
+python tools/record_voice.py MODEL.onnx VOICES.bin OUT_DIR [--voice af_heart] [--shard 0/1] [--only word,word]
 Model files: github.com/thewh1teagle/kokoro-onnx/releases (model-files-v1.0)
 """
 import argparse, json, pathlib
@@ -10,7 +10,7 @@ from kokoro_onnx import Kokoro
 
 a = argparse.ArgumentParser()
 for x in ('model', 'voices', 'out'): a.add_argument(x)
-a.add_argument('--voice', default='am_michael'); a.add_argument('--shard', default='0/1'); a.add_argument('--only', default=''); a.add_argument('--speed', type=float, default=.85); a.add_argument('--words-only', action='store_true')
+a.add_argument('--voice', default='af_heart'); a.add_argument('--shard', default='0/1'); a.add_argument('--only', default=''); a.add_argument('--speed', type=float, default=.85); a.add_argument('--words-only', action='store_true')
 a = a.parse_args()
 o = ort.SessionOptions(); o.intra_op_num_threads = 1
 k = Kokoro.from_session(ort.InferenceSession(a.model, o, providers=['CPUExecutionProvider']), a.voices)
