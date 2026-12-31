@@ -10,8 +10,6 @@ button,.btn{font-family:inherit;font-weight:600;font-size:17px;line-height:1.2;m
 button.go{background:var(--yel);color:var(--dark);border-color:var(--dark);box-shadow:0 4px 0 var(--dark)}button.go:active{transform:translateY(3px);box-shadow:0 1px 0 var(--dark)}
 button:disabled{opacity:.45}button.bare{background:none;border-color:transparent;text-decoration:underline;color:inherit;padding-inline:8px}
 :focus-visible{outline:4px solid var(--yel);outline-offset:2px;box-shadow:0 0 0 2px var(--dark)}
-.blocks{display:flex;gap:clamp(4px,1vw,10px);flex-wrap:wrap}.blocks span{display:grid;place-items:center;width:clamp(44px,9vw,92px);aspect-ratio:4/5;background:var(--yel);color:var(--dark);border:3px solid var(--dark);border-radius:12px 12px 50% 50%;padding-bottom:6%;box-shadow:0 8px 0 var(--dark);font-weight:800;font-size:clamp(30px,6.4vw,64px);line-height:1}
-.blocks span:nth-child(odd){transform:rotate(-3deg)}.blocks span:nth-child(3n+2){background:#fff1dc;transform:translateY(8px) rotate(2deg)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:16px}
 .card{background:var(--card);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}.card .row{margin-top:auto}
 .bar{height:12px;border-radius:6px;background:var(--key);overflow:hidden}.bar i{display:block;height:100%;background:#35d6c0}
@@ -21,9 +19,9 @@ input,select,textarea{font:inherit;width:100%;min-height:48px;padding:10px 12px;
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px}.hint{font-size:15px}
 .stage{flex:1;display:grid;place-items:center;text-align:center;background:var(--hero);color:var(--hi)}.stage .wrap{display:grid;gap:18px;justify-items:center;padding-block:18px}
 .stage p{font-size:clamp(18px,2.6vw,24px)}
-.tray{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;width:100%;min-height:78px;padding:12px;border-radius:14px;background:var(--dark)}
-.tray span{display:grid;place-items:center;min-width:clamp(20px,5.2vw,46px);height:54px;padding:0 5px;background:var(--yel);color:var(--dark);border-radius:7px 7px 16px 16px;font-weight:800;font-size:clamp(22px,4.6vw,34px)}
-.tray .miss{background:#fff;color:#c01048;text-decoration:underline;text-underline-offset:4px}.tray .cur{min-width:4px;width:4px;padding:0;background:#fff}
+.tray{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;width:100%;min-height:78px;padding:12px;border-radius:8px;border:2px solid var(--dark);background:#fff;color:#111;font-family:Georgia,'Times New Roman',Times,serif}
+.tray span{display:grid;place-items:center;height:54px;padding:0 1px;font-size:clamp(34px,6vw,46px);line-height:1}
+.tray .miss{color:#c01048;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px}.tray .cur{width:2px;height:40px;padding:0;margin-left:2px;background:#111}
 .keys{background:var(--card);padding:12px 8px 18px;display:grid;gap:8px}.keys div{display:flex;justify-content:center;gap:clamp(4px,.8vw,8px);width:100%;max-width:860px;margin:auto}
 .keys button{flex:1 1 0;max-width:76px;min-height:56px;padding:0;font-size:24px;border-width:1.5px}.keys button.wide{flex:1.7;max-width:150px;font-size:16px}
 table{width:100%;border-collapse:collapse}td{padding:10px 6px 10px 0;border-bottom:1px solid var(--line)}td:last-child{text-align:right}.bad{color:var(--bad);font-weight:600}
@@ -37,11 +35,10 @@ table{width:100%;border-collapse:collapse}td{padding:10px 6px 10px 0;border-bott
 .grow{background:#ffb066;color:var(--dark);text-align:center}.pick svg{display:block;width:100%;max-height:120px;margin:0 auto 8px}.locked svg{width:100%;max-height:90px;filter:brightness(0);opacity:.45}.grow.later .dragon{filter:brightness(0);opacity:.45}
 @media(max-width:560px){.duo{grid-template-columns:minmax(0,1fr)}.duo>.dragon{max-width:270px;margin:auto}}
 @media(prefers-reduced-motion:no-preference){.duo>.dragon .flap,.stage .dragon .flap{animation:f 3.2s ease-in-out infinite;transform-origin:206px 164px}@keyframes f{50%{transform:rotate(7deg) scaleY(.94)}}.fire{animation:b .45s ease-out;transform-origin:362px 88px}@keyframes b{from{transform:scale(0)}}}
-.scene .blocks{flex-wrap:nowrap}.scene .blocks span{width:auto;flex:0 1 84px;font-size:clamp(28px,5vw,58px)}
 .peaks{height:46%}button.flyer{background:#ffb066}
 .stage .dragon{height:clamp(90px,20vh,300px)}@media(max-width:560px){.stage .dragon{height:12vh}.stage button{padding-inline:14px}.stage .row{gap:8px}}
 /* Short, wide screens such as Chromebooks: keep the whole round in view */
-@media(max-height:760px) and (min-width:700px){.stage .wrap{gap:8px;padding-block:8px}.stage .dragon{height:80px}.tray{min-height:60px;padding:8px}.tray span{height:44px;font-size:28px}.keys{gap:6px;padding:8px 8px 12px}.keys button{min-height:44px;padding-block:0}}
+@media(max-height:760px) and (min-width:700px){.stage .wrap{gap:8px;padding-block:8px}.stage .dragon{height:80px}.tray{min-height:60px;padding:8px}.tray span{height:44px;font-size:38px}.tray .cur{height:34px}.keys{gap:6px;padding:8px 8px 12px}.keys button{min-height:44px;padding-block:0}}
 /* Dragon Tower */
 button.big{font-size:22px;padding:16px 26px}
 .tower{position:fixed;inset:0;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}.tower canvas{position:absolute;inset:0;width:100%;height:100%}

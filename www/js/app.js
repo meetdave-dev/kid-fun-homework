@@ -102,7 +102,6 @@ function towerWords(p, n, fight) { // due words, then school words, then new one
 }
 const dname = p => p.dname || KINDS.find(k => k[0] === kind(p))[1];
 const peaks = '<svg class="peaks" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true"><path d="M0 130L130 60L230 120L400 20L450 34L500 18L690 140L850 70L980 130L1110 50L1200 100V220H0Z" fill="#c43a35"/><path d="M400 20L450 34L500 18L560 58L510 78L470 56L440 96L410 60L350 50Z" fill="#ffd98a"/><path d="M0 190L180 120L330 186L560 110L760 190L960 120L1200 186V220H0Z" fill="#7a1b2c"/></svg>';
-const blocks = w => `<div class="blocks" aria-hidden="true">${[...w].map(c => `<span>${c}</span>`).join('')}</div>`;
 const levelOptions = sel => bank.levels.map(l => `<option value="${l.id}" ${l.id === sel ? 'selected' : ''}>${l.name}</option>`).join('');
 
 const google = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.2 5.5-4.8 7.2l7.7 6C44.4 38 47 31.9 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.5-.8-3-.8-4.6s.3-3.1.8-4.6l-8-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.5-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-8 6.2C6.5 42.6 14.6 48 24 48z"/></svg>';
