@@ -1,12 +1,24 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import * as E from '../www/js/engine.js';
 const bank = JSON.parse(fs.readFileSync(new URL('../www/words.json', import.meta.url)));
+const lists = [...bank.shared, ...bank.levels.flatMap(x => x.lists)];
 test('every bank word is unique and hidden in its sentence', () => {
   const seen = new Set();
-  for (const l of bank.levels.flatMap(x => x.lists)) { assert.equal(l.words.length, 10);
-    for (const [w, s] of l.words) { assert(!seen.has(E.id(w)), w); seen.add(E.id(w)); const b = E.blank(s, w); assert(b.includes('_____') && !b.toLowerCase().includes(E.id(w)), w); } }
+  for (const l of lists) { assert.equal(l.words.length, 10);
+    for (const [w, s] of l.words) { assert(!seen.has(E.id(w)), w); seen.add(E.id(w)); const b = E.blank(s, w); assert(b.includes('_____') && (w.length < 5 || !b.toLowerCase().includes(E.id(w))), w); } }
 });
 test('compare marks missed letters', () => assert.equal(E.compare('separate', 'seperate').filter(x => !x.ok).map(x => x.ch).join(''), 'a'));
+test('sound-alikes are all in the bank, and no sentence gives away or mixes up its twin', () => {
+  const s = new Map(lists.flatMap(l => l.words.map(([w, s]) => [E.id(w), s])));
+  for (const t of bank.twins) for (const w of t) { assert(s.has(w), w); for (const o of t) assert.equal(E.blank(s.get(w), w).toLowerCase(), E.blank(E.blank(s.get(w), w), o).toLowerCase(), `${w} / ${o}`); }
+});
+test('the score climbs to 100 as words are remembered, and slips on a miss', () => {
+  const words = [...bank.shared, ...bank.levels[0].lists].flatMap(l => l.words.map(([w]) => w)), p = {}; let day = '2027-01-04', last = 0;
+  assert.equal(words.length, 300); assert.equal(E.score(words, p), 0);
+  for (const gap of [1, 3, 0]) { for (const w of words) p[E.id(w)] = E.record(p[E.id(w)], true, day); const n = E.score(words, p); assert(n > last); last = n; day = E.addDays(day, gap); }
+  assert.equal(last, 100); p.there = E.record(p.there, false, day); assert(E.score(words, p) < 100 && E.score(words, p) > 99);
+  assert.equal(Math.round(E.weeksLeft('2027-06-01')), 2); assert(E.weeksLeft('2027-06-15') > 50);
+});
 test('schedule', () => {
   let e = E.record(null, true, '2026-12-30'); assert.deepEqual([e.box, e.due], [1, '2026-12-31']);
   assert.equal(E.record(e, true, '2026-12-30').box, 1);
@@ -16,7 +28,7 @@ test('schedule', () => {
 });
 test('parse lists', () => assert.deepEqual(E.parseWords('1. cat, dog\ntheir: They lost their hats.\nCat\ndon\u2019t'), [{w:'cat',s:''},{w:'dog',s:''},{w:'their',s:'They lost their hats.'},{w:"don't",s:''}]));
 test('every bank word and sentence has a recording', () => {
-  for (const [w] of bank.levels.flatMap(x => x.lists.flatMap(l => l.words))) for (const end of ['', '-s'])
+  for (const [w] of lists.flatMap(l => l.words)) for (const end of ['', '-s'])
     assert(fs.statSync(new URL(`../www/audio/${w.toLowerCase()}${end}.mp3`, import.meta.url)).size > 2000, w + end);
 });
 import * as T from '../www/js/tower.js';

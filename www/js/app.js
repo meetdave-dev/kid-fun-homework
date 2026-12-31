@@ -65,12 +65,21 @@ async function leave() {
   acct = null; climb = null; player = undefined; data = device; await cloud.signOut().catch(() => {}); go('gate');
 }
 const level = p => bank.levels.find(l => l.id === p.level) || bank.levels[0];
-const sentences = () => new Map(bank.levels.flatMap(l => l.lists.flatMap(x => x.words.map(([w, s]) => [E.id(w), s]))));
+const gradeLists = p => [...bank.shared, ...level(p).lists]; // sound-alikes are for everyone
+const every = () => [...bank.shared, ...bank.levels.flatMap(l => l.lists)];
+const sentences = () => new Map(every().flatMap(x => x.words.map(([w, s]) => [E.id(w), s])));
+const score = p => E.score(gradeLists(p).flatMap(l => l.words.map(([w]) => w)), p.progress);
+const twins = w => bank.twins.find(t => t.includes(E.id(w))) || [];
+function scoreCard(p) {
+  const n = score(p), today = E.dayKey(), old = Object.keys(p.marks || {}).filter(k => k.startsWith(p.level + ':') && k.slice(2) <= E.addDays(today, -7)).sort().at(-1), up = old ? n - p.marks[old] : 0;
+  return `<div class="score"><strong>${n.toFixed(1)}</strong><div><b>${level(p).name} speller score</b><div class="bar" role="img" aria-label="${n.toFixed(1)} out of 100"><i style="width:${n}%"></i></div><span>${n >= 100 ? 'You reached 100. What a speller!' : `${up >= .1 ? `Up ${up.toFixed(1)} this week. ` : ''}Goal: 100 by mid-June. That's about ${Math.max(.1, (100 - n) / E.weeksLeft(today)).toFixed(1)} points a week.`}</span></div></div>`;
+}
+const gained = r => { const n = score(player), up = n - (r.before ?? n); return `<p>Speller score: <strong>${n.toFixed(1)}</strong> out of 100${up >= .05 ? `, up ${up.toFixed(1)}` : ''}.</p>`; };
 const schoolLists = p => data.lists.filter(l => l.player === p.id || l.player === 'all');
-const allLists = p => [...schoolLists(p), ...level(p).lists.map(l => ({ ...l, words: l.words.map(([w, s]) => ({ w, s })) }))];
+const allLists = p => [...schoolLists(p), ...gradeLists(p).map(l => ({ ...l, words: l.words.map(([w, s]) => ({ w, s })) }))];
 function known(p) { // every word this player could review, once each
   const m = new Map();
-  for (const l of [...schoolLists(p), ...bank.levels.flatMap(v => v.lists.map(x => ({ words: x.words.map(([w, s]) => ({ w, s })) })))])
+  for (const l of [...schoolLists(p), ...every().map(x => ({ words: x.words.map(([w, s]) => ({ w, s })) }))])
     for (const x of l.words) if (!m.has(E.id(x.w))) m.set(E.id(x.w), x);
   return [...m.values()];
 }
@@ -83,7 +92,7 @@ let climb = null, game = null; // the climb in progress, and the running canvas
 const bossName = p => T.BOSSES[tower(p).cleared % T.BOSSES.length];
 const meter = (n, max, label) => `<div class="meter" role="img" aria-label="${label}: ${n} of ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>`;
 function towerWords(p, n, fight) { // due words, then school words, then new ones. Bosses go for missed words first.
-  const today = E.dayKey(), mine = [...schoolLists(p).flatMap(l => l.words), ...level(p).lists.flatMap(l => l.words.map(([w, s]) => ({ w, s })))], own = new Set(schoolLists(p).flatMap(l => l.words.map(x => E.id(x.w))));
+  const today = E.dayKey(), mine = [...schoolLists(p).flatMap(l => l.words), ...gradeLists(p).flatMap(l => l.words.map(([w, s]) => ({ w, s })))], own = new Set(schoolLists(p).flatMap(l => l.words.map(x => E.id(x.w))));
   const pool = new Map(); for (const x of [...mine, ...E.dueWords(known(p), p.progress, today)]) if (!pool.has(E.id(x.w))) pool.set(E.id(x.w), x);
   const rank = x => { const e = p.progress[E.id(x.w)]; if (fight && e?.wrong && e.box < E.MASTERED) return -1; return !e ? (own.has(E.id(x.w)) ? 1 : 2) : e.due <= today ? 0 : 3 + e.box; };
   return E.shuffle(E.shuffle([...pool.values()]).sort((a, b) => rank(a) - rank(b)).slice(0, n));
@@ -114,14 +123,15 @@ const screens = {
     const name = k => new Date(...k.split('-').map((v, i) => v - (i === 1))).toLocaleDateString('en-US', { weekday: 'long' });
     return `<section class="hero scene">${peaks}<div class="wrap duo"><div class="stack"><h1>Hi, ${esc(p.name)}</h1>
       <p><strong>${esc(dname(p))}</strong>, ${STAGES[st][1].toLowerCase()}. ${up ? `Spell ${up[0] - n} more ${up[0] - n === 1 ? 'word' : 'words'} right to ${st ? 'grow' : 'hatch the egg'}.` : `${n} words spelled.`}</p>
+      ${scoreCard(p)}
       <div><button class="go big" data-act="climb">${tower(p).best ? `${T.goesDown(tower(p).cleared) ? 'Dive down' : 'Climb'} Dragon Tower: floor ${tower(p).camp}` : 'Climb Dragon Tower'}</button></div>
       <p>${due ? `${due} ${due === 1 ? 'word is' : 'words are'} ready to review.` : 'Nothing to review right now. Pick a list below.'}</p>
       <div class="row">${due ? '<button data-act="review">Review words</button>' : ''}<button data-act="den">Dragon den</button><button data-act="manage">Word lists</button><button data-act="signout">Sign out</button></div>${acct ? `<p id="sync" class="hint" role="status">${esc(acct.status)}</p>` : ''}
       <div class="week">${week.map(k => `<span class="${p.days.includes(k) ? 'on' : ''}" role="img" aria-label="${name(k)}: ${p.days.includes(k) ? 'practiced' : 'no practice'}">${name(k)[0]}</span>`).join('')}</div></div>${pic(p)}</div></section>
-      <div class="wrap stack"><h2>Word lists</h2><div class="grid">${allLists(p).map(l => { const m = E.mastered(l.words, p.progress); return `<article class="card"><h3>${esc(l.title)}</h3><p class="hint">${esc(l.tip || 'School list')}</p>
+      <div class="wrap stack">${[['School lists', schoolLists(p)], ['Sound-alikes and mix-ups', bank.shared], [`${level(p).name} words`, level(p).lists]].filter(([, x]) => x.length).map(([title, group]) => `<h2>${title}</h2><div class="grid">${group.map(g => allLists(p).find(l => l.id === g.id)).map(l => { const m = E.mastered(l.words, p.progress); return `<article class="card"><h3>${esc(l.title)}</h3><p class="hint">${esc(l.tip || 'School list')}</p>
       <div class="bar"><i style="width:${100 * m / l.words.length}%"></i></div><p class="hint">${m} of ${l.words.length} mastered</p>
-      <div class="row"><button class="go" data-act="practice" data-id="${l.id}">Practice</button><button data-act="test" data-id="${l.id}">Test</button></div></article>`; }).join('')}</div>
-      <p class="hint">A word is mastered once you spell it right on three separate days, spaced apart.</p></div>`;
+      <div class="row"><button class="go" data-act="practice" data-id="${l.id}">Practice</button><button data-act="test" data-id="${l.id}">Test</button></div></article>`; }).join('')}</div>`).join('')}
+      <p class="hint">A word is mastered once you spell it right on three separate days, spaced apart. Each word adds to your score a little more every time you remember it, and Dragon Tower words count too. Missing a word takes some back until you get it again.</p></div>`;
   },
   den() {
     const p = player, n = spelled(p), st = stageOf(n);
@@ -145,7 +155,7 @@ const screens = {
   bossend() {
     const r = round, won = r.hearts <= 0, missed = r.results.filter(x => !x.right);
     return `<section class="stage"><div class="wrap">${won ? pic(player, true) : boss(r.boss)}<h1>${won ? `You beat ${T.BOSSES[r.boss % 5]}!` : `${T.BOSSES[r.boss % 5]} won this time`}</h1>
-      <p>${won ? `You earned 10 gems and a full tank. Next up: ${T.goesDown(tower(player).cleared) ? 'a dive down through' : 'a climb up through'} ${T.PLACES[tower(player).cleared % 5]}.` : 'Your spot in the tower is safe. Look these over, then try again.'}</p>${missed.length ? `<p>${missed.map(x => `<strong>${esc(x.w)}</strong>`).join(', ')}</p>` : ''}
+      <p>${won ? `You earned 10 gems and a full tank. Next up: ${T.goesDown(tower(player).cleared) ? 'a dive down through' : 'a climb up through'} ${T.PLACES[tower(player).cleared % 5]}.` : 'Your spot in the tower is safe. Look over any words you missed, then try again.'}</p>${missed.length ? `<p>${missed.map(x => `<strong>${esc(x.w)}</strong>`).join(', ')}</p>` : ''}${gained(r)}
       <div class="row">${won ? `<button class="go" data-act="climb">${T.goesDown(tower(player).cleared) ? 'Dive in' : 'Keep climbing'}</button>` : '<button class="go" data-act="fight">Fight again</button>'}<button data-act="home">Take a break</button></div></div></section>`;
   },
   round() {
@@ -156,14 +166,14 @@ const screens = {
       ${r.mode === 'boss' ? `<div class="fight"><div>${pic(player, r.ok)}${meter(r.shield, T.SHIELDS, 'Your shields')}</div><div>${boss(r.boss, r.ok)}${meter(Math.max(0, r.hearts), r.max, 'Boss hearts')}</div></div>` : pic(player, r.ok)}${r.mode === 'fuel' ? `<div class="fuel"><i style="width:${100 * tower(player).energy / T.MAX_ENERGY}%"></i></div>` : ''}<div class="row" style="justify-content:center"><button class="go" data-act="say">Hear word</button><button data-act="slow">Slowly</button>${s ? '<button data-act="sentence">Sentence</button>' : ''}</div>
       ${s ? `<p>${esc(s)}</p>` : ''}${speech.available || recorded(x) ? '' : '<p>This browser has no voice. Ask someone to read the words aloud.</p>'}
       <div class="tray" id="tray">${shown}</div>
-      <p role="status" class="${r.ok ? 'cheer' : ''}">${r.miss ? `You wrote <strong>${esc(r.miss)}</strong>. Study the underlined letters.` : esc(r.msg)}</p>
+      <p role="status" class="${r.ok ? 'cheer' : ''}">${r.miss ? `You wrote <strong>${esc(r.miss)}</strong>. ${twins(x.w).includes(E.id(r.miss)) ? 'That\'s a real word, but it means something else. Look at the sentence.' : 'Study the underlined letters.'}` : esc(r.msg)}</p>
       ${r.miss ? '<button class="go" data-act="retry">Hide it and try again</button>' : r.ok ? '<button class="go" data-act="next">Next word</button>' : ''}</div></section>
       ${r.miss || r.ok ? '' : `<section class="keys">${['qwertyuiop', 'asdfghjkl'].map(k => `<div>${[...k].map(key).join('')}</div>`).join('')}
       <div>${[..."zxcvbnm'-"].map(key).join('')}</div><div><button class="wide" data-key="Backspace">Delete</button>${/ /.test(x.w) ? '<button class="wide" data-key=" ">Space</button>' : ''}<button class="wide go" data-key="Enter">Check</button></div></section>`}`;
   },
   done() {
     const r = round, right = r.results.filter(x => x.right).length, st = stageOf(spelled(player)), grew = st > (r.stage ?? st);
-    return `<section class="hero scene">${peaks}<div class="wrap duo"><div class="stack"><h1>${right} of ${r.results.length} right</h1><p>${right === r.results.length ? 'Every word, first try.' : 'The ones you missed will come back tomorrow.'}</p>${grew ? `<p class="grew">${esc(dname(player))} ${st === 1 ? 'hatched!' : `is now a ${STAGES[st][1].toLowerCase()}!`}</p>` : ''}
+    return `<section class="hero scene">${peaks}<div class="wrap duo"><div class="stack"><h1>${right} of ${r.results.length} right</h1><p>${right === r.results.length ? 'Every word, first try.' : 'The ones you missed will come back tomorrow.'}</p>${gained(r)}${grew ? `<p class="grew">${esc(dname(player))} ${st === 1 ? 'hatched!' : `is now a ${STAGES[st][1].toLowerCase()}!`}</p>` : ''}
       <div class="row">${right < r.results.length ? '<button class="go" data-act="missed">Practice missed words</button>' : ''}<button class="${right < r.results.length ? '' : 'go'}" data-act="home">Back to lists</button></div></div>${pic(player, right > 0)}</div></section>
       <div class="wrap"><table>${r.results.map(x => `<tr><td><strong>${esc(x.w)}</strong></td><td>${x.right ? 'Right' : `<span class="bad">${esc(x.typed)}</span>`}</td></tr>`).join('')}</table></div>`;
   },
@@ -227,18 +237,19 @@ function go(v) { view = v; note = ''; arm = ''; if (v !== 'round') speech.stop()
 
 function begin(words, mode, extra) {
   if (!words.length) return;
-  round = { stage: stageOf(spelled(player)), words, mode, i: 0, typed: '', msg: '', miss: '', ok: false, failed: false, results: [], streak: 0, ...extra };
+  round = { before: score(player), stage: stageOf(spelled(player)), words, mode, i: 0, typed: '', msg: '', miss: '', ok: false, failed: false, results: [], streak: 0, ...extra };
   go('round'); say();
   speech.prepare(words.flatMap(x => [recorded(x), recordedSentence(x)]).filter(Boolean));
 }
 const recorded = x => sentences().has(E.id(x.w)) ? E.id(x.w) : undefined;
 const recordedSentence = x => recorded(x) && sentences().get(E.id(x.w)) === x.s ? `${E.id(x.w)}-s` : undefined;
-const say = rate => { const x = round.words[round.i]; speech.say(x.w, { rate, name: recorded(x) }); };
+const say = rate => { const x = round.words[round.i]; speech.say(x.w, { rate, name: recorded(x), then: !rate && twins(x.w).length ? recordedSentence(x) : undefined }); }; // a sound-alike needs its sentence
 function mark(right) {
   const x = round.words[round.i], k = E.id(x.w), today = E.dayKey();
   round.results.push({ w: x.w, s: x.s, typed: round.typed, right });
   player.progress[k] = E.record(Object.hasOwn(player.progress, k) ? player.progress[k] : null, right, today);
   if (!player.days.includes(today)) player.days.push(today);
+  (player.marks ||= {})[`${player.level}:${today}`] = Math.round(score(player) * 100) / 100;
   const tricky = round.tricky?.includes(k);
   round.gain = '';
   if (round.mode === 'fuel') { const g = T.fuelFor(right, tricky); T.addEnergy(tower(player), g); round.gain = right ? ` +${g} energy${tricky ? ' for a tricky word' : ''}.` : ''; }
