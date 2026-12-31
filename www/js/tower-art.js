@@ -40,6 +40,7 @@ const paint = (svg, w, h) => { // drawn once to a canvas, which is far quicker t
   const c = document.createElement('canvas'), i = new Image(); c.width = w; c.height = h;
   i.onload = () => { c.getContext('2d').drawImage(i, 0, 0, w, h); c.ready = true; }; i.src = 'data:image/svg+xml,' + encodeURIComponent(svg.replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" `)); return c;
 };
+const taught = { flap: 0, glide: 0 }; // how often each move has been used since the game opened
 const scenes = [];
 const scene = n => scenes[n] ||= paint(`<svg viewBox="0 0 1400 700">${SCENES[n]()}</svg>`, 1400, 700);
 const DUST = [['#ffe14d', 26], ['#ffffff', -34], ['#dffcf0', 40], ['#c9d4f7', -260], ['#ffd34d', 8]]; // embers, snow, bubbles, rain, stardust
@@ -50,13 +51,25 @@ export function play(canvas, tower, { art, kind, egg, flame, onEvents, onFrame }
   const g = canvas.getContext('2d'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const sit = paint(art, 480, 300), up = egg ? sit : paint(flyer(kind), 480, 240), down = egg ? sit : paint(flyer(kind, true), 480, 240);
   const friends = FRIENDS.filter(f => f !== kind), pals = {}, pal = (k, d) => pals[k + d] ||= paint(flyer(k, d), 300, 150);
-  const input = { left: false, right: false, hold: false, press: false, fire: false }, bits = [];
+  const input = { left: false, right: false, hold: false, press: false, fire: false, touch: matchMedia('(pointer:coarse)').matches }, bits = [];
   let cx = tower.x, cy = tower.y, last = 0, left = 0, raf, paused = false, wing = 0, width = 0, height = 0, k = 1, now = 0, view = null;
   const size = () => { const r = canvas.getBoundingClientRect(), d = Math.min(1.5, devicePixelRatio || 1); width = r.width; height = r.height; canvas.width = width * d; canvas.height = height * d; k = Math.min(height / 540, Math.max(width / 760, .62)); g.setTransform(d, 0, 0, d, 0, 0); };
   const ro = new ResizeObserver(() => { size(); draw(); }); ro.observe(canvas); size();
   const puff = (n, c, vy, x = tower.x, y = tower.y + 8) => { if (!calm) for (let i = 0; i < n; i++) bits.push({ x, y, vx: (Math.random() - .5) * 260, vy: Math.random() * vy, t: .6, c }); };
   const mid = () => width / k > tower.width + 60 ? tower.width / 2 : Math.max(width / 2 / k - 30, Math.min(tower.width + 30 - width / 2 / k, cx + tower.face * 50));
   function gem(gx, gy) { const d = 14 * k; g.fillStyle = '#fff1dc'; g.strokeStyle = ink; g.lineWidth = 2.5 * k; g.beginPath(); g.moveTo(gx, gy - d * 1.2); g.lineTo(gx + d, gy); g.lineTo(gx, gy + d * 1.2); g.lineTo(gx - d, gy); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#35d6c0'; g.beginPath(); g.moveTo(gx, gy - d * .7); g.lineTo(gx + d * .6, gy); g.lineTo(gx, gy + d * .7); g.fill(); }
+  const label = (text, x, y, size, back, keep) => { // a rounded sign, centered on x
+    g.font = `800 ${size * k}px Lexend,sans-serif`; g.textAlign = 'center'; const w = g.measureText(text).width + 24 * k, h = size * 1.9 * k; if (keep) x = Math.max(w / 2 + 8, Math.min(width - w / 2 - 8, x));
+    g.fillStyle = back; g.strokeStyle = ink; g.lineWidth = 3 * k; g.beginPath(); g.roundRect(x - w / 2, y - h, w, h, 10 * k); g.fill(); g.stroke(); g.fillStyle = ink; g.fillText(text, x, y - h * .33);
+  };
+  const lesson = key => [`${key} to jump`, `${key} again in the air!`, `Hold ${key} to float`];
+  function tip() { // what the jump button does right now, until she has the hang of it
+    const key = input.touch ? 'Jump' : 'SPACE'; if (tower.on || tower.open) return '';
+    if (tower.dive) return taught.glide < 4 ? `Hold ${key} to float!` : '';
+    if (tower.flap && tower.vy < 260 && taught.flap < 5) return `${key} again: double jump!`;
+    return !tower.flap && tower.vy < 60 && taught.glide < 5 ? `Hold ${key} to float!` : '';
+  }
+  const first = tower.s.camp; let openAt = 0;
   const [, , , dark, , wingColor] = KINDS.find(q => q[0] === kind) || KINDS[0];
   function draw() {
     const z = placeOf(Math.max(1, tower.dive ? tower.map.start + 1 : tower.floor)), [a, b, far, stone, edge] = THEMES[z]; view = view === null ? mid() : view;
@@ -88,6 +101,7 @@ export function play(canvas, tower, { art, kind, egg, flame, onEvents, onFrame }
         if (p.type === 'crumble') { g.beginPath(); g.moveTo(x + w * .3, y); g.lineTo(x + w * .4, y + 30 * k); g.moveTo(x + w * .7, y); g.lineTo(x + w * .6, y + 34 * k); g.stroke(); }
         if (p.type === 'bounce') { g.fillStyle = '#ff4f9a'; g.beginPath(); g.ellipse(x + w / 2, y, w * .34, 14 * k, 0, Math.PI, 0); g.fill(); g.stroke(); }
       }
+      if (r.camp && f === first) lesson(input.touch ? 'Jump' : 'SPACE').forEach((t, i) => { const x = X(W / 2 + r.dir * (i * 400 - 420)), y = Y(base); g.fillStyle = ink; g.fillRect(x - 4 * k, y - 150 * k, 8 * k, 150 * k); label(t, x, y - 130 * k, 18, ['#ffd34d', '#35d6c0', '#ff9dc6'][i]); });
       if (f < tower.lock && r.lift.type === 'spring') { const x = X(r.lift.x), y = Y(base); g.strokeStyle = ink; g.lineWidth = 4 * k; g.beginPath(); for (let i = 0; i < 4; i++) g.lineTo(x + (i & 1 ? 12 : -12) * k, y - i * 6 * k); g.stroke(); g.fillStyle = '#ffd34d'; g.lineWidth = 2.5 * k; g.beginPath(); g.roundRect(x - 32 * k, y - 28 * k, 64 * k, 11 * k, 5 * k); g.fill(); g.stroke(); }
       const sx = X(W - r.lift.x + r.dir * 78), sy = Y(base); g.fillStyle = ink; g.fillRect(sx - 3 * k, sy - 52 * k, 6 * k, 52 * k); // signpost: floor number and direction
       g.fillStyle = r.camp && f <= tower.s.camp ? '#35d6c0' : '#fff1dc'; g.strokeStyle = ink; g.lineWidth = 2.5 * k; g.beginPath(); const q = r.dir * k; g.moveTo(sx - 26 * q, sy - 70 * k); g.lineTo(sx + 20 * q, sy - 70 * k); g.lineTo(sx + 38 * q, sy - 55 * k); g.lineTo(sx + 20 * q, sy - 40 * k); g.lineTo(sx - 26 * q, sy - 40 * k); g.closePath(); g.fill(); g.stroke(); g.fillStyle = ink; g.font = `800 ${17 * k}px Lexend,sans-serif`; g.textAlign = 'center'; g.fillText(f, sx, sy - 49 * k);
@@ -99,21 +113,22 @@ export function play(canvas, tower, { art, kind, egg, flame, onEvents, onFrame }
         g.fillStyle = '#fff'; g.beginPath(); g.arc(x - s * .36, y - s, s * .3, 0, 7); g.arc(x + s * .36, y - s, s * .3, 0, 7); g.fill(); g.fillStyle = ink; g.beginPath(); g.arc(x - s * .3, y - s * .95, s * .13, 0, 7); g.arc(x + s * .3, y - s * .95, s * .13, 0, 7); g.fill(); g.lineWidth = 3 * k; g.beginPath(); g.moveTo(x - s * .7, y - s * 1.4); g.lineTo(x - s * .15, y - s * 1.2); g.moveTo(x + s * .7, y - s * 1.4); g.lineTo(x + s * .15, y - s * 1.2); g.moveTo(x - s * .3, y - s * .4); g.quadraticCurveTo(x, y - s * .65, x + s * .3, y - s * .4); g.stroke(); }
     }
     for (const p of bits) { g.globalAlpha = Math.max(0, Math.min(1, p.t * 2)); g.fillStyle = p.c; g.fillRect(X(p.x) - 4 * k, Y(p.y) - 4 * k, 8 * k, 8 * k); } g.globalAlpha = 1;
-    const air = !tower.on, beat = wing > 0 || (air && input.hold && tower.vy < 0 && Math.sin(now * 18) > 0), open = tower.dive && tower.open, im = air && !open ? (beat ? down : up) : sit, blink = tower.safe > 0 && Math.sin(now * 40) > 0;
+    const air = !tower.on, beat = wing > 0 || (air && input.hold && tower.vy < 0 && Math.sin(now * 18) > 0), open = tower.open, im = air && !open ? (beat ? down : up) : sit, blink = tower.safe > 0 && Math.sin(now * 40) > 0;
     if (im.ready) {
       g.save(); g.translate(X(tower.x), Y(tower.y)); g.scale(tower.face, 1); if (blink) g.globalAlpha = .4;
-      if (open) canopy(g, k, wingColor, dark, calm ? 0 : Math.sin(now * 2.4) * .07);
+      if (open) { const q = Math.min(1, (now - openAt) / .22); canopy(g, k, wingColor, dark, calm ? 0 : Math.sin(now * 2.4) * .07, calm ? 1 : q < .7 ? q * 1.6 : 1.12 - (q - .7) * .4); }
       if (tower.flame > 0) { const n = 1 - Math.abs(tower.flame / .28 - .5) * 2, len = (70 + 90 * n) * k, y = (egg ? -30 : air ? -52 : -66) * k, x0 = (egg ? 18 : 50) * k; for (const [c, m] of [['#fff1dc', 1], [flame, .66]]) { g.fillStyle = c; g.beginPath(); g.moveTo(x0, y); g.quadraticCurveTo(x0 + len * m * .5, y - 34 * k * m, x0 + len * m, y - 14 * k * m); g.quadraticCurveTo(x0 + len * m * .8, y, x0 + len * m, y + 16 * k * m); g.quadraticCurveTo(x0 + len * m * .5, y + 28 * k * m, x0, y + 5 * k); g.fill(); } }
       if (air && !egg && !open) { if (!calm) g.rotate(Math.max(-.35, Math.min(.35, -tower.vy / 1900))); const w = 150 * k; g.drawImage(im, -w * .55, -w * .44, w, w / 2); }
-      else { const h = (egg ? 66 : 100) * k, w = h * 1.6; if (egg && air && !calm) g.rotate(tower.vx / 900 * tower.face); g.drawImage(im, -w * (egg ? .5 : .43), -h * .95, w, h); }
+      else { const h = (egg ? 66 : 100) * k, w = h * 1.6; if (egg && air && !calm) g.rotate(open ? 0 : tower.vx / 900 * tower.face); g.drawImage(im, -w * (egg ? .5 : .43), -h * .95, w, h); }
       g.restore();
+      const t = tip(); if (t) label(t, X(tower.x), Y(tower.y) - (egg ? 84 : 118) * k, 19, '#ffd34d', true);
     }
   }
   function frame(t) {
     raf = requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (paused) return;
     left += dt; now += dt; const events = [];
     while (left >= 1 / 120) { left -= 1 / 120; events.push(...tower.step(1 / 120, input)); input.press = input.fire = false; }
-    for (const e of events) { if (e === 'flap' || e === 'jump') { wing = .16; puff(6, '#fff1dc', 60); } if (e === 'gem') puff(14, '#35d6c0', 240); if (e === 'camp' || e === 'spring' || e === 'lift') puff(18, '#ffd34d', 300); if (e === 'bump') puff(8, '#fff1dc', 200); }
+    for (const e of events) { if (e === 'flap' || e === 'jump') { wing = .16; puff(6, '#fff1dc', 60); } if (e === 'flap' && !tower.dive) { taught.flap++; puff(16, '#35d6c0', 120); } if (e === 'glide' || (e === 'flap' && tower.dive)) { taught.glide++; openAt = now; } if (e === 'rescue') { puff(24, '#fff1dc', 260); taught.flap = Math.min(taught.flap, 2); taught.glide = Math.min(taught.glide, 2); } if (e === 'gem') puff(14, '#35d6c0', 240); if (e === 'camp' || e === 'spring' || e === 'lift') puff(18, '#ffd34d', 300); if (e === 'bump') puff(8, '#fff1dc', 200); }
     for (const p of tower.pops.splice(0)) for (const c of ['#ff4f9a', '#ffd34d', '#35d6c0']) puff(8, c, 320, p.x, p.y);
     wing -= dt; for (const p of bits) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 500 * dt; } while (bits.length && bits[0].t <= 0) bits.shift();
     const e = Math.min(1, dt * 5); cx = tower.x; view += ((view === null ? 0 : mid()) - view) * e; cy += (tower.y - cy) * Math.min(1, dt * 6); draw(); onFrame(); if (events.length) onEvents(events);

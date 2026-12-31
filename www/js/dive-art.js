@@ -39,8 +39,8 @@ export function drawDive(g, t, { X, Y, k, now, width, height, calm, stone, edge 
   }
 }
 // Wings held open overhead like a parachute
-export function canopy(g, k, wing, dark, sway) {
-  g.save(); g.rotate(sway); g.strokeStyle = ink; g.lineWidth = 2.5 * k; g.lineJoin = 'round';
+export function canopy(g, k, wing, dark, sway, size = 1) { // size grows from 0, so it pops out
+  g.save(); g.translate(0, -48 * k); g.rotate(sway); g.scale(size, size); g.translate(0, 48 * k); g.strokeStyle = ink; g.lineWidth = 2.5 * k; g.lineJoin = 'round';
   g.beginPath(); for (const x of [-74, -30, 30, 74]) { g.moveTo(x * k, -112 * k); g.lineTo(0, -48 * k); } g.stroke();
   g.fillStyle = wing; g.beginPath(); g.moveTo(-86 * k, -104 * k); g.quadraticCurveTo(-78 * k, -178 * k, 0, -182 * k); g.quadraticCurveTo(78 * k, -178 * k, 86 * k, -104 * k); g.quadraticCurveTo(62 * k, -128 * k, 32 * k, -110 * k); g.quadraticCurveTo(0, -134 * k, -32 * k, -110 * k); g.quadraticCurveTo(-62 * k, -128 * k, -86 * k, -104 * k); g.closePath(); g.fill(); g.stroke();
   g.strokeStyle = dark; g.lineWidth = 5 * k; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, -180 * k); g.quadraticCurveTo(-34 * k, -160 * k, -32 * k, -114 * k); g.moveTo(0, -180 * k); g.quadraticCurveTo(34 * k, -160 * k, 32 * k, -114 * k); g.stroke(); g.restore();

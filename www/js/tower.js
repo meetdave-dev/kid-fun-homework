@@ -24,13 +24,13 @@ export function row(f) { // the same tower every time, on every device
     if (f) foes.push({ id: 1000 * f, isle: isles[0], at: W / 2 + dir * 160, amp: 130, phase: r() * 6 });
   } else {
     isle(entry(f), 210, 0, 'plain');
-    const n = hard > 2 && r() < .5 ? 4 : 3, wide = Math.max(92, 150 - hard * 9), gap = (W - 2 * EDGE - 210 - n * wide) / (n + 1);
+    const n = 3, wide = Math.max(140, 190 - hard * 9), gap = (W - 2 * EDGE - 210 - n * wide) / (n + 1);
     for (let i = 0; i < n; i++) {
-      const k = r(), moves = .16 + hard * .06, breaks = moves + (f < 3 ? 0 : .14 + hard * .04), hops = breaks + .14;
+      const k = r(), moves = f < 4 ? 0 : .1 + hard * .05, breaks = moves + (f < 6 ? 0 : .08 + hard * .04), hops = breaks + .14;
       const type = f < 2 ? 'plain' : k < moves ? 'moving' : k < breaks ? 'crumble' : k < hops ? 'bounce' : 'plain';
-      isle(entry(f) + dir * (105 + gap * (i + 1) + wide * (i + .5)), wide, r() * 60 - 30, type);
-      const p = isles.at(-1); if (type === 'moving') { p.amp = Math.min(46, gap / 3); p.speed = 1.1 + hard * .12; p.phase = r() * 6; }
-      if (f > 1 && type === 'plain' && r() < .7) foes.push({ id: 1000 * f + i, isle: p, at: null, amp: wide / 2 - 24, phase: r() * 6 });
+      isle(entry(f) + dir * (105 + gap * (i + 1) + wide * (i + .5)), wide, r() * 36 - 18, type);
+      const p = isles.at(-1); if (type === 'moving') { p.amp = Math.min(34, gap / 4); p.speed = .8 + hard * .1; p.phase = r() * 6; }
+      if (f > 2 && type === 'plain' && r() < .3 + hard * .06) foes.push({ id: 1000 * f + i, isle: p, at: null, amp: wide / 2 - 24, phase: r() * 6 });
     }
     isle(W - entry(f), 210, 0, 'plain');
     for (let i = 0; i <= n; i++) if (r() < .4) gems.push({ id: 1000 * f + i, x: entry(f) + dir * (105 + gap * (i + .5) + wide * i), y: f * FH + 95 + r() * 40 });
@@ -42,7 +42,7 @@ export function row(f) { // the same tower every time, on every device
 export class Tower {
   constructor(saved) {
     this.s = saved; this.stage = saved.cleared; this.width = W; this.x = entry(saved.camp); this.y = saved.camp * FH; this.vx = this.vy = 0; this.face = row(saved.camp).dir;
-    this.on = row(saved.camp).isles[0]; this.time = 0; this.flap = true; this.crumbled = new Map(); this.air = 0; this.want = 0; this.told = ''; this.begun = false;
+    this.on = this.home = row(saved.camp).isles[0]; this.open = false; this.time = 0; this.flap = true; this.crumbled = new Map(); this.air = 0; this.want = 0; this.told = ''; this.begun = false;
     this.popped = new Set(); this.pops = []; this.cool = 0; this.safe = 0; this.flame = 0;
   }
   get lock() { return (this.s.cleared + 1) * STAGE; } // the boss floor still closed
@@ -52,7 +52,7 @@ export class Tower {
   gone(p) { const t = this.crumbled.get(p); return t !== undefined && this.time - t > .8; }
   rows() { const f = this.floor; return [f - 1, f, f + 1].filter(n => n >= 0).map(row); }
   land(p, out) {
-    this.y = p.y; this.vy = 0; this.on = p; this.flap = true; this.air = 0;
+    this.y = p.y; this.vy = 0; this.on = p; this.flap = true; this.air = 0; if (p.type !== 'crumble') this.home = p;
     if (p.f > this.s.best) this.s.best = p.f;
     if (p.type === 'crumble' && !this.crumbled.has(p)) this.crumbled.set(p, this.time);
     if (p.type === 'camp' && p.f > this.s.camp) { this.s.camp = p.f; addEnergy(this.s, CAMP_BONUS); out.push('camp'); }
@@ -70,11 +70,11 @@ export class Tower {
       const p = this.on, now = this.px(p); this.x += now - this.px(p, this.time - dt); this.air = 0;
       if (Math.abs(this.x - now) > p.w / 2 + 12 || this.gone(p)) this.on = null;
     } else this.air += dt;
-    this.want = input.press ? .13 : Math.max(0, this.want - dt);
+    this.want = input.press ? .2 : Math.max(0, this.want - dt);
     if (this.want > 0) {
-      const ground = !!this.on || (this.air < .1 && this.vy <= 0);
+      const ground = !!this.on || (this.air < .2 && this.vy <= 0);
       if (ground ? s.energy >= 1 : this.flap) {
-        this.vy = ground ? 630 : 500; if (!ground) this.flap = false;
+        this.vy = ground ? 650 : 580; if (!ground) this.flap = false;
         this.on = null; this.air = 1; this.want = 0; if (ground) s.energy -= 1; out.push(ground ? 'jump' : 'flap'); // flaps are free
       }
     }
@@ -87,9 +87,11 @@ export class Tower {
       if (l.type === 'spring' && this.on?.f === here.f) { this.vy = 1010; this.on = null; this.air = 1; this.flap = true; out.push('lift'); }
       if (l.type === 'wind' && this.y >= base && this.y < base + FH - 12) { if (this.on) { out.push('lift'); this.on = null; this.air = 1; } this.flap = true; this.vy = Math.min(480, Math.max(this.vy, 60) + 2600 * dt); }
     }
+    const was = this.open; this.open = false;
     if (!this.on) {
-      const before = this.y, wind = near && l.type === 'wind' && this.y < base + FH - 12;
-      if (!wind) this.vy = Math.max(this.vy - 1500 * dt, input.hold && this.vy < 0 ? -150 : -640);
+      const before = this.y, wind = near && l.type === 'wind' && here.f < this.lock && this.y >= base && this.y < base + FH - 12;
+      this.open = !wind && !!input.hold && this.vy < 0; if (this.open && !was) out.push('glide');
+      if (!wind) this.vy = Math.max(this.vy - 1500 * dt, this.open ? -110 : -640);
       this.y += this.vy * dt;
       const roof = this.lock * FH + 220; if (this.y > roof) { this.y = roof; this.vy = Math.min(0, this.vy); }
       if (this.vy <= 0) {
@@ -97,6 +99,9 @@ export class Tower {
         for (let f = Math.max(0, Math.floor(this.y / FH) - 1); f <= Math.ceil(before / FH) + 1; f++) for (const p of row(f).isles)
           if (before >= p.y - 1e-6 && this.y <= p.y && !this.gone(p) && Math.abs(this.x - this.px(p)) <= p.w / 2 + 12 && (!hit || p.y > hit.y)) hit = p;
         if (hit) this.land(hit, out);
+      }
+      if (!this.on && this.y < this.home.y - 170) { // missed: a breeze carries you back to the last island
+        this.x = this.px(this.home); this.y = this.home.y + 80; this.vx = this.vy = 0; this.flap = true; this.open = false; this.safe = .4; out.push('rescue');
       }
     }
     if (input.fire && this.cool <= 0) { this.cool = .4; this.flame = .28; out.push('fire'); }

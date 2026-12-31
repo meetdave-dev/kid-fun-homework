@@ -54,8 +54,17 @@ test('a robot can dive to every boss without losing all its hearts', () => {
     assert(done, `dive ${cleared} never reached the boss`); assert(again === 0 && hits <= 3, `dive ${cleared}: ${hits} hits`); assert.equal(s.camp, t.lock);
   }
 });
+test('missing a jump puts you back on the last island, not the floor below', () => {
+  const s = { ...T.newTower(), camp: 5, best: 5 }, t = new T.Tower(s), isle = T.row(6).isles[0]; t.land(isle, []); t.x = isle.x; let saved = false;
+  for (let n = 0; n < 600 && !saved; n++) saved = t.step(1 / 120, { right: true }).includes('rescue');
+  assert(saved); for (let n = 0; n < 120; n++) t.step(1 / 120, {}); assert.equal(t.on, isle);
+});
+test('jumping straight up under a gust does not skip a floor', () => {
+  const t = new T.Tower(T.newTower()); let top = 0; for (let n = 0; n < 400; n++) { t.step(1 / 120, { press: n === 10 || n === 60 }); top = Math.max(top, t.y); }
+  assert(top > 200 && top < T.FH, `reached ${top}`);
+});
 test('no gap is wider than a jump and flap', () => {
-  for (let f = 1; f < 200; f++) { const r = T.row(f); for (let i = 1; i < r.isles.length; i++) { const a = r.isles[i - 1], b = r.isles[i]; assert(Math.abs(a.x - b.x) - a.w / 2 - b.w / 2 + a.amp + b.amp < 290, `floor ${f}`); } }
+  for (let f = 1; f < 200; f++) { const r = T.row(f); for (let i = 1; i < r.isles.length; i++) { const a = r.isles[i - 1], b = r.isles[i]; assert(Math.abs(a.x - b.x) - a.w / 2 - b.w / 2 + a.amp + b.amp < 240, `floor ${f}`); } }
 });
 test('the tower remembers camps and tricky words earn more', () => {
   const t = new T.Tower({ ...T.newTower(), camp: 15, cleared: 1 }); assert.equal(t.y, 15 * T.FH);

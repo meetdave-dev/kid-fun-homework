@@ -206,19 +206,20 @@ function runTower() {
   climb ||= T.goesDown(s.cleared) ? new Dive(s) : new T.Tower(s); climb.told = '';
   const stage = stageOf(spelled(player));
   game = play(at('sky'), climb, { art: dragon(kind(player), stage), kind: kind(player), flame: T.FLAMES[s.flame][1], egg: stage === 0,
-    onFrame() { const f = climb.floor; at('floor').textContent = `Floor ${f}`; at('fuel').style.width = `${100 * s.energy / T.MAX_ENERGY}%`; at('gems').textContent = `${s.gems} gems`; if (climb.dive && at('hearts').dataset.n !== `${climb.hearts}`) { at('hearts').dataset.n = climb.hearts; at('hearts').innerHTML = meter(climb.hearts, HEARTS, 'Hearts'); } },
+    onFrame() { const f = climb.floor; at('floor').textContent = `Floor ${f}`; at('fuel').style.width = `${100 * s.energy / T.MAX_ENERGY}%`; at('gems').textContent = `${s.gems} gems`; const b = document.querySelector('[data-pad=jump]'), t = climb.on ? 'Jump' : !climb.dive && climb.flap ? 'Double jump' : 'Float'; if (b.textContent !== t) b.textContent = t; if (climb.dive && at('hearts').dataset.n !== `${climb.hearts}`) { at('hearts').dataset.n = climb.hearts; at('hearts').innerHTML = meter(climb.hearts, HEARTS, 'Hearts'); } },
     onEvents(list) {
       for (const e of list) {
         if (view !== 'tower') return;
         sfx(e);
         if (e === 'camp') toast(`Camp reached! +${T.CAMP_BONUS} energy. You can't fall below floor ${s.camp}.`);
+        if (e === 'rescue') toast('A breeze carries you back. Try a double jump, then hold to float!');
         if (e === 'again') toast('Ouch! Back to the ledge to try again.');
         if (e === 'boss') { save(); return go('bossintro'); }
         if (e === 'empty') { save(); game.pause(true); at('over').hidden = false; at('over').innerHTML = `<h2>Out of energy</h2><p>Spell ${T.FUEL_WORDS} words to keep going.</p><button class="go" data-act="fuel">Get energy</button>`; at('over').querySelector('button').focus(); }
         if (e === 'gem' || e === 'camp') save();
       }
     } });
-  toast(climb.dive ? 'Step off the ledge! Hold jump to float on your wings. Let go to drop faster.' : climb.y < 1 ? 'Follow the signs! Arrows to move, space to jump, F for fire. Jump again in the air to flap, and hold to glide.' : T.PLACES[placeOf(climb.floor + 1)]);
+  toast(climb.dive ? 'Step off the ledge! Hold jump to float on your wings. Let go to drop faster.' : climb.y < 1 ? 'Follow the signs! Arrows to move, F for fire.' : T.PLACES[placeOf(climb.floor + 1)]);
 }
 const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'jump', w: 'jump', ' ': 'jump', f: 'fire', x: 'fire', ArrowDown: 'fire' };
 function pad(name, down) { if (!game || game.paused) return; if (name === 'fire') { if (down) game.input.fire = true; } else if (name === 'jump') { if (down && !game.input.hold) game.input.press = true; game.input.hold = down; } else game.input[name] = down; }
@@ -343,7 +344,7 @@ app.addEventListener('submit', async e => {
 });
 for (const [type, down] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['lostpointercapture', false]]) app.addEventListener(type, e => {
   const b = e.target.closest?.('[data-pad]'); if (!b) return;
-  if (down) { e.preventDefault(); b.setPointerCapture(e.pointerId); } pad(b.dataset.pad, down);
+  if (down) { e.preventDefault(); b.setPointerCapture(e.pointerId); if (game) game.input.touch = true; } pad(b.dataset.pad, down);
 });
 app.addEventListener('contextmenu', e => { if (view === 'tower') e.preventDefault(); });
 addEventListener('keyup', e => { const k = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (k) pad(k, false); });
@@ -354,7 +355,7 @@ document.addEventListener('visibilitychange', () => { if (!acct || !player) retu
 addEventListener('keydown', e => {
   if (view === 'tower' && game && !game.paused) {
     const k = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (!k || e.metaKey || e.ctrlKey || e.altKey) return;
-    e.preventDefault(); document.activeElement?.blur?.(); if (!e.repeat) pad(k, true); return;
+    e.preventDefault(); document.activeElement?.blur?.(); if (game) game.input.touch = false; if (!e.repeat) pad(k, true); return;
   }
   if (view !== 'round' || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target.closest?.('button') && (e.key === 'Enter' || e.key === ' ') && e.target.matches(':focus-visible')) return;
