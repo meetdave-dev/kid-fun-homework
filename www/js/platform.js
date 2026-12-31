@@ -1,8 +1,11 @@
 // Everything that depends on the device. For a native app, replace only this file.
-const KEY = 'spelling-press-v1';
+const KEY = 'spelling-press-v1', ACCOUNT = 'dragonspell-account-';
 let memory = null;
 export const store = {
   lasting: true,
+  // The copy on this device of a signed-in player's data
+  loadAccount(uid) { try { return JSON.parse(localStorage.getItem(ACCOUNT + uid)); } catch { return null; } },
+  saveAccount(uid, data) { try { localStorage.setItem(ACCOUNT + uid, JSON.stringify(data)); this.lasting = true; } catch { this.lasting = false; } },
   async load() {
     try { return JSON.parse(localStorage.getItem(KEY)) || memory; } catch { this.lasting = false; return memory; }
   },

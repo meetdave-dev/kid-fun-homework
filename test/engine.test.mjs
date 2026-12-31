@@ -45,3 +45,14 @@ test('the tower remembers camps and tricky words earn more', () => {
   assert(T.fuelFor(true, T.isTricky('cat', { wrong: 1 })) > T.fuelFor(true, T.isTricky('cat')));
   const s = T.newTower(); T.addEnergy(s, 99); assert.equal(s.energy, T.MAX_ENERGY);
 });
+import * as S from '../www/js/sync.js';
+const side = (o = {}) => ({ lists: [], deleted: {}, ...o, player: { id: 'me', name: 'A', level: 'a', setAt: 1, progress: {}, days: [], ...o.player } });
+test('two devices merge without losing anything', () => {
+  const a = side({ player: { days: ['2026-12-30'], progress: { cat: { box: 2, due: '2027-01-03', right: 2, wrong: 0 }, dog: { box: 0, due: '2026-12-31', right: 0, wrong: 1 } }, tower: { ...T.newTower(), at: 5, camp: 5, best: 7, got: [1, 2], gems: 2, energy: 3 } }, lists: [{ id: 'x', at: 1, title: 'old' }, { id: 'gone', at: 1 }] });
+  const b = side({ player: { name: 'B', setAt: 9, days: ['2026-12-31'], progress: { cat: { box: 1, due: '2026-12-31', right: 1, wrong: 0 }, constructor: { box: 1, due: '2027-01-01', right: 1, wrong: 0 } }, tower: { ...T.newTower(), at: 9, camp: 10, best: 10, cleared: 1, got: [2, 3], flames: [0, 1], gems: 0, energy: 30 } }, lists: [{ id: 'x', at: 4, title: 'new' }], deleted: { gone: 3 } });
+  const m = S.merge(a, b);
+  assert.deepEqual(m, S.merge(b, a)); assert.deepEqual(S.merge(m, a), m); assert.deepEqual(S.merge(m, b), m);
+  assert.equal(m.player.name, 'B'); assert.equal(m.player.progress.cat.right, 2); assert.equal(m.player.progress.constructor.right, 1); assert.equal(Object.keys(m.player.progress).length, 3); assert.equal(m.player.days.length, 2);
+  assert.deepEqual([m.player.tower.camp, m.player.tower.cleared, m.player.tower.energy, m.player.tower.gems], [10, 1, 30, 0]);
+  assert.deepEqual(m.lists.map(l => l.title), ['new']);
+});

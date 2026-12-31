@@ -12,8 +12,9 @@ Spelling practice for iPad. Plain HTML, CSS and JavaScript with no build step.
 After changing `words.json`, run `tools/record_voice.py` (`--only word,word` for a few). School words use the iPad's voice.
 
 ## Website
-Each push to `main` runs the tests and publishes `www` with GitHub Pages. A secret word is asked for once per device.
-It keeps casual visitors out and is not real security. To change it, replace the SHA-256 value in `platform.js`.
+Each push to `main` runs the tests and publishes `www` with GitHub Pages. Players sign in with Google (`cloud.js`), and Firestore rules in the Firebase console decide which accounts may save.
+Each account has one document, `players/{uid}`. `sync.js` merges copies from different devices, and the app keeps working offline.
+"Play on this device only" skips sign-in and asks for a secret word. That word is not real security.
 
 ## Going native
 `capacitor.config.json` points Capacitor at `www`. On a Mac with Xcode: install `@capacitor/core`, `@capacitor/cli`

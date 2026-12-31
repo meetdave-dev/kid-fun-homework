@@ -56,3 +56,4 @@ button.big{font-size:22px;padding:16px 26px}
 @media(prefers-reduced-motion:no-preference){.boss.hurt g{animation:h .5s}@keyframes h{25%{transform:translateX(12px)}60%{transform:translateX(-9px)}}}
 @media(max-width:560px){.meter{gap:2px}.meter i{width:10px;height:13px}}
 @media(max-width:560px) and (max-height:760px){.keys{gap:5px;padding:8px}.keys button{min-height:44px}.stage .wrap{gap:8px;padding-block:8px}.tray{min-height:60px;padding:8px}.tray span{height:44px}.fight .boss{height:76px}.stage .fight .dragon{height:56px}}
+button.google{display:inline-flex;gap:12px;align-items:center;background:#fff;color:#1f1f1f}button.google svg{flex:none}
