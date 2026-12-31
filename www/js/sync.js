@@ -18,6 +18,7 @@ export function mergePlayer(a, b) {
   const newer = (b.setAt || 0) > (a.setAt || 0) ? b : a, out = { id: 'me', setAt: newer.setAt || 0 };
   for (const k of SETTINGS) if (newer[k] !== undefined) out[k] = newer[k];
   out.progress = by(a.progress, b.progress, word); out.days = union(a.days, b.days);
+  if (a.marks || b.marks) out.marks = by(a.marks, b.marks, (x, y) => Math.max(x || 0, y || 0));
   const tower = mergeTower(a.tower, b.tower); if (tower) out.tower = tower;
   return out;
 }

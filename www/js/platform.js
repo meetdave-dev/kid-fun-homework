@@ -32,13 +32,14 @@ export const speech = {
   available: !!synth && 'SpeechSynthesisUtterance' in globalThis,
   prepare(names) { names.forEach(n => clip(n).catch(() => {})); },
   // Call from a tap: iPadOS will not speak until the person has touched the page.
-  async say(text, { rate = 1, name } = {}) {
+  async say(text, { rate = 1, name, then } = {}) { // then: a recording to play straight after
     this.stop(); const mine = ++turn;
     if (!name) return this.device(text, rate);
     if (!primed) { primed = true; player.src = SILENCE; player.play().catch(() => {}); }
     try {
       const src = await clip(name); if (mine !== turn) return;
       player.src = src; player.preservesPitch = true; player.defaultPlaybackRate = player.playbackRate = rate;
+      player.onended = then ? () => { if (mine === turn) this.say('', { name: then }); } : null;
       await player.play();
     } catch { if (mine === turn) this.device(text, rate); }
   },

@@ -1,7 +1,7 @@
 """Record the built-in words and sentences with Kokoro, an open-source voice (Apache 2.0).
 
 pip install kokoro-onnx soundfile lameenc
-python tools/record_voice.py MODEL.onnx VOICES.bin OUT_DIR [--voice af_heart] [--shard 0/1] [--only word,word]
+python tools/record_voice.py MODEL.onnx VOICES.bin OUT_DIR [--voice af_heart] [--shard 0/1] [--only word,word] [--missing www/audio]
 Model files: github.com/thewh1teagle/kokoro-onnx/releases (model-files-v1.0)
 """
 import argparse, json, pathlib
@@ -10,12 +10,12 @@ from kokoro_onnx import Kokoro
 
 a = argparse.ArgumentParser()
 for x in ('model', 'voices', 'out'): a.add_argument(x)
-a.add_argument('--voice', default='af_heart'); a.add_argument('--shard', default='0/1'); a.add_argument('--only', default=''); a.add_argument('--speed', type=float, default=.85); a.add_argument('--words-only', action='store_true')
+a.add_argument('--voice', default='af_heart'); a.add_argument('--shard', default='0/1'); a.add_argument('--only', default=''); a.add_argument('--speed', type=float, default=.85); a.add_argument('--words-only', action='store_true'); a.add_argument('--missing', default='', help='skip words already recorded in this folder')
 a = a.parse_args()
 o = ort.SessionOptions(); o.intra_op_num_threads = 1
 k = Kokoro.from_session(ort.InferenceSession(a.model, o, providers=['CPUExecutionProvider']), a.voices)
 bank = json.loads((pathlib.Path(__file__).parent.parent / 'www/words.json').read_text())
-words = [w for l in bank['levels'] for x in l['lists'] for w in x['words']]
+words = [w for l in [{'lists': bank['shared']}, *bank['levels']] for x in l['lists'] for w in x['words']]
 i, n = map(int, a.shard.split('/')); only = set(filter(None, a.only.split(',')))
 out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
 
@@ -47,6 +47,6 @@ def record(text, path, speed, lead=''):
     path.write_bytes(bytes(e.encode((pcm * 32767).astype('<i2').tobytes()) + e.flush()))
 
 for w, s in words[i::n]:
-    if only and w not in only: continue
+    if only and w not in only or a.missing and pathlib.Path(a.missing, f'{w.lower()}-s.mp3').exists(): continue
     record(w + '.', out / f'{w.lower()}.mp3', a.speed, 'Your word is... ')  # a lone word comes out mumbled
     if not a.words_only: record(s, out / f'{w.lower()}-s.mp3', .92)
