@@ -37,10 +37,11 @@ export const SUPER = [
   { id: 'fireeyes', slot: 'face', name: 'Burning eyes', art: [-12, 18].map(x => p(`M${x - 13} 4Q${x - 14} -10 ${x - 5} -13Q${x - 4} -22 ${x + 4} -27Q${x + 3} -17 ${x + 10} -12Q${x + 15} -4 ${x + 12} 4Q${x} 13 ${x - 13} 4Z`, '#ff5a1f') + o(x, -1, 5, '#ffe14d', 0)).join('') },
   { id: 'skull', slot: 'hat', name: 'Skull crown', art: p('M-34 4L-40 -30L-20 -14L-16 -38L0 -20L16 -38L20 -14L42 -30L36 4Q0 12 -34 4Z', '#8f89ad') + p('M-13 -8Q-13 -24 0 -24Q13 -24 13 -8L8 -4V4H-8V-4Z', '#fff1dc') + o(-5, -11, 3.5, ink, 0) + o(5, -11, 3.5, ink, 0) },
   { id: 'phantom', slot: 'skin', name: 'Phantom scales', colors: ['#cfe8ee', '#7fa3b8', '#3df0d0', '#f4fdff'] }];
-export const SLOTS = ['hat', 'face', 'neck', 'tail', 'skin'];
+export const SLOTS = ['hat', 'hair', 'face', 'neck', 'bag', 'tail', 'skin'];
 export const owned = (cleared, supers = 0, swag = []) => [...REWARDS.slice(0, cleared), ...SUPER.slice(0, supers), ...SHOP.filter(r => swag.includes(r.id))];
 export const reward = id => [...REWARDS, ...SUPER, ...SHOP].find(r => r.id === id);
 export const palette = (kind, wear) => { const c = reward(wear?.skin)?.colors; return c ? [kind[0], kind[1], ...c] : kind; };
 // spots: where each piece goes on this picture, as [x, y, scale, turn]
-export const dress = (wear, spots) => ['tail', 'neck', 'face', 'hat'].map(s => { const r = reward(wear?.[s]), [x, y, k, t] = spots[s]; return r?.slot === s && !r.back ? `<g transform="translate(${x} ${y}) rotate(${t}) scale(${k})">${r.art}</g>` : ''; }).join('');
-export const behind = (wear, [x, y, k, t]) => { const b = reward(wear?.neck)?.back; return b ? `<g transform="translate(${x} ${y}) rotate(${t}) scale(${k})">${b}</g>` : ''; };
+const put = (art, [x, y, k, t]) => `<g transform="translate(${x} ${y}) rotate(${t}) scale(${k})">${art}</g>`;
+export const dress = (wear, spots) => ['tail', 'bag', 'neck', 'hair', 'face', 'hat'].map(s => { const r = reward(wear?.[s]); return spots[s] && r?.slot === s && !r.only ? put(r.art, spots[s]) : ''; }).join('');
+export const behind = (wear, spots) => ['neck', 'hair'].map(s => { const r = reward(wear?.[s]); return spots[s] && r?.back ? put(r.back, spots[s]) : ''; }).join('');

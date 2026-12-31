@@ -2,7 +2,7 @@
 // Each floor is a run of islands from one side to the other, ending in a gust or spring up to the next.
 export const W = 1500, FH = 280, STAGE = 10, CAMP = 5, MAX_ENERGY = 60, SHIELDS = 5, FUEL_WORDS = 3, FIXED = 8, CAMP_BONUS = 10, FOE_BONUS = 2;
 export const FLAMES = [['Sea fire', '#35d6c0', 0], ['Gold fire', '#ffc21a', 15], ['Rose fire', '#ff4f9a', 30], ['Ice fire', '#6fc8ff', 50], ['Shadow fire', '#7a3fd0', 80]]; // name, color, gems
-export const PLACES = ['Ember Gate', 'Frost Halls', 'Sunken Stair', 'Storm Spire', 'Star Crown'];
+export const PLACES = ['Ember Gate', 'Cactus Canyon', 'Snowfall Village', 'Frost Halls', 'The Dripping Dungeon', 'Sunken Stair', 'Dragon Ski Resort', 'Storm Spire', 'Goldenbough Ruins', 'Star Crown'];
 export const BOSSES = ['Old Cinderjaw', 'Grimfrost', 'Inkmaw', 'Thunderhead', 'The Nightwarden'];
 export const goesDown = cleared => cleared % 2 === 1; // up to one boss, then down to the next
 export const newTower = () => ({ camp: 0, best: 0, energy: 30, gems: 0, cleared: 0, got: [], flame: 0, flames: [0], supers: [], swag: [] });

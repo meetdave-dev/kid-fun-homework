@@ -84,7 +84,7 @@ const superReady = p => week(p) >= T.WEEK_GOAL && !superBeaten(p);
 const outfits = p => owned(tower(p).cleared, (tower(p).supers || []).length, tower(p).swag);
 // Fizzwick's Swag Shop: tap anything to try it on. Things you own stay on. Things you don't show a price.
 let shop = { tab: 'sets', trial: '', line: '' };
-const TABS = [['sets', 'Costumes'], ['hat', 'Hats'], ['face', 'Faces'], ['neck', 'Scarves'], ['tail', 'Tails'], ['skin', 'Scales']];
+const TABS = [['sets', 'Costumes'], ['hat', 'Hats'], ['hair', 'Hair'], ['face', 'Faces'], ['neck', 'Scarves'], ['bag', 'Bags'], ['tail', 'Tails'], ['skin', 'Scales']];
 const HELLO = ['Welcome in! I promise not to eat the scarves.', 'Darling! Those scales! Let\'s find you a hat.', 'Four hands, six pockets, one tailor. What are we wearing?', 'Try on anything. Mirrors are free!'];
 const OOH = ['Oh, that is SO you.', 'I got goosebumps. Moth bumps.', 'Give us a twirl! Tap your dragon.', 'The bosses will be jealous.', 'Stylish AND fireproof.', 'I stitched that one with all four hands.', 'Yes. Yes! YES!', 'Hmm... bold. I love it.'];
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -135,7 +135,7 @@ const spelled = p => Object.values(p.progress).filter(x => x.right > 0).length;
 const kind = p => p.dragon || KINDS[Math.max(0, data.players.indexOf(p)) * 2 % KINDS.length][0];
 const kindOptions = sel => KINDS.map(k => `<option value="${k[0]}" ${k[0] === sel ? 'selected' : ''}>${k[1]}</option>`).join('');
 const pic = (p, fire) => dragon(kind(p), stageOf(spelled(p)), fire && T.FLAMES[tower(p).flame][1], p.wear);
-const item = r => r.colors ? dragon(kind(player), 3, false, { skin: r.id }) : `<svg viewBox="${/helm$/.test(r.id) && r.slot === 'hat' && r.id !== 'knighthelm' ? '-52 -46 144 144' : { hat: '-62 -66 124 90', face: '-48 -40 96 80', neck: '-54 -54 108 122', tail: '-44 -74 100 130' }[r.slot]}" aria-hidden="true">${r.art}</svg>`;
+const item = r => r.colors ? dragon(kind(player), 3, false, { skin: r.id }) : `<svg viewBox="${/helm$/.test(r.id) && r.slot === 'hat' && r.id !== 'knighthelm' ? '-52 -46 144 144' : { hat: '-62 -66 124 90', face: '-48 -40 96 80', neck: '-54 -54 108 122', tail: '-44 -74 100 130', hair: '-92 -66 184 172', bag: '-44 -12 88 88' }[r.slot]}" aria-hidden="true">${r.only ? '' : r.back || ''}${r.art}</svg>`;
 const lower = r => r.name[0].toLowerCase() + r.name.slice(1), prize = r => `${r.colors ? '' : /s$/.test(r.name) ? 'some ' : 'a '}${lower(r)}`;
 const tower = p => p.tower ||= T.newTower();
 let climb = null, game = null; // the climb in progress, and the running canvas
@@ -281,7 +281,7 @@ function runTower() {
   climb ||= T.goesDown(s.cleared) ? new Dive(s) : new T.Tower(s); climb.told = '';
   const stage = stageOf(spelled(player));
   game = play(at('sky'), climb, { art: dragon(kind(player), stage, false, player.wear), kind: kind(player), wear: player.wear, flame: T.FLAMES[s.flame][1], egg: stage === 0,
-    onFrame() { const f = climb.floor; at('floor').textContent = `Floor ${f}`; at('fuel').style.width = `${100 * s.energy / T.MAX_ENERGY}%`; at('gems').textContent = `${s.gems} gems`; at('pads').hidden = !game?.input.touch; const b = at('move'), t = climb.on ? 'Jump' : !climb.dive && climb.flap ? 'Double jump' : 'Float'; if (b.textContent !== t) b.textContent = t; if (climb.dive && at('hearts').dataset.n !== `${climb.hearts}`) { at('hearts').dataset.n = climb.hearts; at('hearts').innerHTML = meter(climb.hearts, HEARTS, 'Hearts'); } },
+    onFrame() { const f = climb.floor, z = placeOf(Math.max(1, climb.dive ? Math.max(climb.map.start + 1, f) : f)); if (climb.place !== undefined && climb.place !== z) toast(`Welcome to ${T.PLACES[z]}!`.replace('to The', 'to the')); climb.place = z; at('floor').textContent = `Floor ${f}`; at('fuel').style.width = `${100 * s.energy / T.MAX_ENERGY}%`; at('gems').textContent = `${s.gems} gems`; at('pads').hidden = !game?.input.touch; const b = at('move'), t = climb.on ? 'Jump' : !climb.dive && climb.flap ? 'Double jump' : 'Float'; if (b.textContent !== t) b.textContent = t; if (climb.dive && at('hearts').dataset.n !== `${climb.hearts}`) { at('hearts').dataset.n = climb.hearts; at('hearts').innerHTML = meter(climb.hearts, HEARTS, 'Hearts'); } },
     onEvents(list) {
       for (const e of list) {
         if (view !== 'tower') return;

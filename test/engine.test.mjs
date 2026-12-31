@@ -134,5 +134,5 @@ test('the swag shop: every piece is sound, costs come off once, and purchases su
   const cost = id => D.reward(id).cost, base = { ...T.newTower(), cleared: 4, got: [1, 2, 3] };
   const a = side({ player: { counts: { '2026-12-30': 6 }, tower: { ...base, swag: ['tailbow', 'bunny'] } } }), b = side({ player: { counts: { '2026-12-31': 5 }, tower: { ...base, swag: ['bunny'] } } });
   const m = S.merge(a, b); assert.deepEqual(m.player.tower.swag, ['bunny', 'tailbow']); assert.equal(m.player.tower.gems, 3 + 40 + 11 - cost('bunny') - cost('tailbow')); assert.deepEqual(S.merge(b, a).player.tower.swag, m.player.tower.swag);
-  assert.equal(D.owned(1, 0, ['bunny']).length, 2); assert(D.SLOTS.length === 5);
+  assert.equal(D.owned(1, 0, ['bunny']).length, 2); assert(G.SHOP.filter(r => r.slot === 'hair').length > 5 && G.SHOP.filter(r => r.slot === 'bag').length > 5);
 });
