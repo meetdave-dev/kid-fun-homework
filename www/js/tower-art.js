@@ -1,5 +1,6 @@
 // Draws the tower on a canvas, plus the original boss art.
-import { W, FH, STAGE, platform, PLACES } from './tower.js';
+import { W, FH, STAGE, row, PLACES } from './tower.js';
+import { KINDS, dragon } from './dragon.js';
 const ink = '#2b0d16';
 export const THEMES = [['#ffc56e', '#f4683f', '#c43a35', '#7a1b2c', '#ff9d55'], ['#dff4ff', '#7fc4ea', '#5a9cc9', '#2f5f8f', '#ffffff'], ['#9ff0d8', '#149a9e', '#0f7580', '#0b4c5c', '#ffd98a'], ['#aab6e8', '#4a5ba6', '#34427f', '#232c5c', '#ffe14d'], ['#5b2a63', '#25102f', '#8c3f78', '#4d1f55', '#ffd34d']]; // sky top, sky low, far wall, stone, edge
 export const placeOf = f => Math.floor(Math.max(0, f - 1) / STAGE) % PLACES.length;
@@ -14,51 +15,104 @@ const ART = [
   `<path d="M52 276L70 176L36 150L78 120L222 120L264 150L230 176L248 276Z" fill="#33204a"/><path d="M222 120L264 150L230 176L248 276H170Z" fill="#1f1230"/><path d="M92 128L86 66L150 24L214 66L208 128L150 160Z" fill="#7d6aa8"/><path d="M150 24L214 66L208 128L150 160Z" fill="#594a82"/><path d="M150 24Q132 -8 168 2Q204 -2 226 30Q186 16 150 24Z" fill="#ffd34d"/><path d="M100 84L142 98V118L104 108ZM200 84L158 98V118L196 108Z" fill="#12081c"/><path d="M110 92L136 101L114 102ZM190 92L164 101L186 102Z" fill="#ff5a7a"/><path d="M150 176L176 206L150 250L124 206Z" fill="#ffd34d"/><path d="M150 188L164 206L150 232Z" fill="#fff1dc"/>`];
 export const boss = (n, hurt) => `<svg class="boss ${hurt ? 'hurt' : ''}" viewBox="0 -12 300 304" aria-hidden="true"><ellipse cx="150" cy="278" rx="126" ry="12" fill="${ink}" opacity=".35"/><g>${ART[n % ART.length]}</g></svg>`;
 
-const image = svg => { const i = new Image(); i.src = 'data:image/svg+xml,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" ')); return i; };
+
+// A dragon in flight, wings up or down. Pass one color for a silhouette.
+export function flyer(kind, down, flat) {
+  const [, , c, d, b, w] = KINDS.find(k => k[0] === kind) || KINDS[0], q = x => flat || x;
+  const wing = down ? 'M196 98Q176 158 118 190Q150 172 162 166Q182 184 214 178Q212 158 214 150Q234 158 254 146Q240 122 242 98Z' : 'M190 92Q170 30 92 4Q140 24 146 44Q172 34 188 46Q196 28 226 20Q222 40 232 48Q246 36 268 34Q246 62 244 92Z';
+  return `<svg viewBox="0 0 400 200"><path d="${wing}" transform="translate(26 ${down ? 2 : -4})" fill="${q(d)}"/><path d="M10 92L44 70L40 88Q96 108 152 92Q210 74 268 82Q300 78 318 60L322 40L336 54L352 54Q376 58 386 72Q382 82 362 82L344 86Q326 108 290 116Q240 136 176 122Q100 124 42 100L30 116Z" fill="${q(c)}"/>
+  <path d="M344 86Q326 108 290 116Q240 136 176 122Q240 116 280 100Q312 92 326 78Z" fill="${q(b)}"/><path d="M322 44Q302 34 292 14Q318 24 338 50Z" fill="${q('#fff1dc')}"/><path d="M210 124l-20 22l26 -8l4 -14ZM262 118l-14 24l24 -12Z" fill="${q(d)}"/><path d="M120 97l12 -16l8 15ZM156 90l12 -17l8 14ZM276 80l8 -17l10 12Z" fill="${q(w)}"/>
+  <path d="${wing}" fill="${q(w)}"/>${flat ? '' : `<path d="${down ? 'M212 100Q196 150 118 190M218 100L214 178M228 100L254 146' : 'M212 90Q176 36 92 4M218 90L226 20M228 90L268 34'}" stroke="${c}" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M346 62l16 3l-10 8Z" fill="#ffe27a"/><circle cx="356" cy="67" r="2.5" fill="${ink}"/>`}</svg>`;
+}
+const at = (svg, x, y, w, h, flip) => `<g transform="translate(${flip ? x + w : x} ${y}) scale(${flip ? -1 : 1} 1)">${svg.replace('<svg ', `<svg width="${w}" height="${h}" `)}</g>`;
+const egg = (x, y, r, c, d) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.3}" fill="${c}"/><path d="M${x} ${y - r * 1.3}A${r} ${r * 1.3} 0 0 1 ${x} ${y + r * 1.3}Q${x + r * .7} ${y} ${x} ${y - r * 1.3}Z" fill="${d}"/><circle cx="${x - r * .35}" cy="${y - r * .3}" r="${r * .2}" fill="${d}"/>`;
+const spots = (n, f) => Array.from({ length: n }, (_, i) => f(i * 397 % 1400, i * 211 % 480, i)).join('');
+// One painted backdrop for each part of the tower, 1400 by 700
+const SCENES = [
+  () => `<circle cx="1080" cy="170" r="90" fill="#ffe9a8"/><path d="M0 470L160 360L300 450L420 380L560 480L1400 420V700H0Z" fill="#f08a52"/><path d="M360 700L600 230L660 214L720 236L960 700Z" fill="#9c2f36"/><path d="M660 214L720 236L960 700H760Z" fill="#7a1b2c"/><path d="M600 230L660 214L720 236L700 262Q690 330 716 380Q690 420 706 500L680 470Q676 380 654 330Q650 420 630 470Q640 360 628 290L612 262Z" fill="#ffc23a"/><path d="M640 200Q600 150 640 110Q610 60 680 40Q740 20 760 70Q820 80 790 130Q800 180 720 196Z" fill="#7a3b46" opacity=".5"/><path d="M0 600Q160 500 330 560T700 600T1080 540T1400 600V700H0Z" fill="#5c1626"/>${at(dragon('cinder', 3, true), 60, 280, 440, 275)}${at(dragon('dusk', 3), 1010, 330, 340, 212, true)}<path d="M560 606q90 -30 200 0q-20 34 -100 34t-100 -34Z" fill="#3a1220"/>${egg(620, 590, 24, '#35d6c0', '#0f8f94')}${egg(664, 582, 27, '#ffd34d', '#d98a1f')}${egg(710, 592, 23, '#ff4f9a', '#a92760')}`,
+  () => `<path d="M0 120Q300 20 620 120T1400 90V190Q1000 230 700 190T0 230Z" fill="#8ff0d0" opacity=".45"/><path d="M0 240Q360 140 760 240T1400 210V270Q900 320 600 280T0 320Z" fill="#b9a6ff" opacity=".4"/><path d="M0 520L200 270L340 440L520 210L720 470L900 300L1060 460L1240 260L1400 480V700H0Z" fill="#8dc3e2"/><path d="M200 270L262 346L220 336L190 360L152 330ZM520 210L596 308L548 296L510 330L452 294ZM900 300L958 358L904 350L852 360ZM1240 260L1306 342L1254 336L1184 346Z" fill="#fff"/><path d="M0 600Q200 520 420 580T860 580T1400 570V700H0Z" fill="#e6f6ff"/>${at(dragon('frost', 3, true), 800, 290, 460, 288, true)}${at(dragon('storm', 1), 250, 400, 280, 175)}<path d="M90 610L120 470L156 610ZM140 612L176 520L200 614ZM620 604L650 500L682 606ZM1290 600L1320 480L1356 600Z" fill="#6fc8ff"/><path d="M120 470L156 610H130ZM650 500L682 606H658ZM1320 480L1356 600H1330Z" fill="#3f8fc8"/>`,
+  () => `<path d="M200 0L20 700H240L340 0ZM640 0L560 700H820L800 0ZM1080 0L1160 700H1360L1200 0Z" fill="#dffcf0" opacity=".16"/><path d="M0 560Q240 440 460 540T920 520T1400 560V700H0Z" fill="#0f7580"/><g fill="#0c6472"><path d="M600 700V300H590V276H690V300H680V700ZM760 700V390L820 370V700ZM1060 700V340H1050V316H1150V340H1140V700Z"/></g>${at(dragon('reef', 3, true), 80, 270, 460, 288)}<path d="M700 640Q760 470 850 560T1010 540T1180 470Q1230 440 1290 470L1340 490L1296 516Q1240 510 1200 560Q1120 660 1030 600T870 620T760 700H700Z" fill="#8a3fae"/><path d="M1180 470L1196 430L1216 458L1240 424L1252 456Z" fill="#ff4f9a"/><circle cx="1272" cy="478" r="6" fill="#ffe27a"/><path d="M0 640Q300 570 620 630T1400 620V700H0Z" fill="#0b4c5c"/><path d="M60 650Q40 580 70 540Q74 590 90 600Q96 540 126 520Q118 600 100 650ZM560 640Q550 570 580 550Q584 600 600 596Q612 560 636 560Q622 620 600 644ZM1330 640Q1320 580 1350 550Q1352 600 1376 580Q1372 620 1360 644Z" fill="#ff7f6a"/>${spots(26, (x, y, i) => `<circle cx="${x}" cy="${y + 60}" r="${4 + i % 4 * 3}" fill="none" stroke="#dffcf0" stroke-width="3" opacity=".6"/>`)}`,
+  () => `<path d="M0 170Q60 90 160 130Q230 40 350 110Q470 50 540 140Q700 90 760 160Q880 70 1000 140Q1120 60 1220 130Q1340 90 1400 170V0H0Z" fill="#34427f"/><path d="M880 150L820 290H870L820 420L940 250H888L930 150Z" fill="#ffe14d"/><path d="M0 560L260 450L520 560L800 470L1100 570L1400 500V700H0Z" fill="#34427f"/><path d="M930 700V360H916V324H946V340H972V324H1002V340H1028V324H1058V360H1044V700ZM1070 700V440H1060V410H1086V424H1110V410H1136V440H1126V700Z" fill="#232c5c"/><path d="M976 420q12 -22 24 0v36h-24ZM1088 490q10 -18 20 0v30h-20Z" fill="#ffe14d"/>${at(dragon('storm', 3, true), 770, 92, 400, 250, true)}${at(flyer('dusk'), 120, 190, 330, 165)}${at(flyer('reef', true), 470, 330, 210, 105)}<path d="M0 640Q180 570 400 620T800 610T1400 620V700H0Z" fill="#1c2450"/>`,
+  () => `${spots(70, (x, y, i) => `<circle cx="${x}" cy="${y}" r="${1.5 + i % 3}" fill="#fff1dc"/>`)}<circle cx="700" cy="250" r="190" fill="#ffe9b8"/><circle cx="640" cy="200" r="26" fill="#f3d391"/><circle cx="780" cy="310" r="36" fill="#f3d391"/><circle cx="740" cy="150" r="16" fill="#f3d391"/>${at(flyer('dusk'), 440, 120, 540, 270)}<path d="M80 420Q190 390 330 420Q300 480 220 530Q120 490 80 420ZM1040 460Q1160 430 1320 460Q1280 540 1190 590Q1080 530 1040 460Z" fill="#4d1f55"/><path d="M80 420Q190 390 330 420Q200 446 80 420ZM1040 460Q1160 430 1320 460Q1180 490 1040 460Z" fill="#8c3f78"/>${at(dragon('cinder', 1), 120, 260, 260, 162)}${at(dragon('thorn', 3), 1040, 256, 330, 206, true)}<path d="M0 620Q340 540 700 620T1400 610V700H0Z" fill="#25102f"/>`];
+
+const paint = (svg, w, h) => { // drawn once to a canvas, which is far quicker to reuse
+  const c = document.createElement('canvas'), i = new Image(); c.width = w; c.height = h;
+  i.onload = () => { c.getContext('2d').drawImage(i, 0, 0, w, h); c.ready = true; }; i.src = 'data:image/svg+xml,' + encodeURIComponent(svg.replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" `)); return c;
+};
+const scenes = [];
+const scene = n => scenes[n] ||= paint(`<svg viewBox="0 0 1400 700">${SCENES[n]()}</svg>`, 1400, 700);
+const DUST = [['#ffe14d', 26], ['#ffffff', -34], ['#dffcf0', 40], ['#c9d4f7', -260], ['#ffd34d', 8]]; // embers, snow, bubbles, rain, stardust
+const FRIENDS = ['thorn', 'frost', 'reef', 'storm', 'dusk'];
+
 // Runs the game in a canvas. Returns the controls and stop().
-export function play(canvas, tower, { art, egg, onEvents, onFrame }) {
+export function play(canvas, tower, { art, kind, egg, flame, onEvents, onFrame }) {
   const g = canvas.getContext('2d'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const up = image(art), down = image(art.replaceAll('class="flap"', 'transform="rotate(-48 206 164)"'));
-  const input = { left: false, right: false, hold: false, press: false }, bits = [];
-  let cam = tower.y, last = 0, left = 0, raf, paused = false, wing = 0, width = 0, height = 0, k = 1;
-  const size = () => { const r = canvas.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); width = r.width; height = r.height; canvas.width = width * d; canvas.height = height * d; k = Math.min(width / W, height / 520); g.setTransform(d, 0, 0, d, 0, 0); };
+  const sit = paint(art, 480, 300), up = egg ? sit : paint(flyer(kind), 480, 240), down = egg ? sit : paint(flyer(kind, true), 480, 240);
+  const friends = FRIENDS.filter(f => f !== kind), pals = {}, pal = (k, d) => pals[k + d] ||= paint(flyer(k, d), 300, 150);
+  const input = { left: false, right: false, hold: false, press: false, fire: false }, bits = [];
+  let cx = tower.x, cy = tower.y, last = 0, left = 0, raf, paused = false, wing = 0, width = 0, height = 0, k = 1, now = 0, view = null;
+  const size = () => { const r = canvas.getBoundingClientRect(), d = Math.min(1.5, devicePixelRatio || 1); width = r.width; height = r.height; canvas.width = width * d; canvas.height = height * d; k = Math.min(height / 540, Math.max(width / 760, .62)); g.setTransform(d, 0, 0, d, 0, 0); };
   const ro = new ResizeObserver(() => { size(); draw(); }); ro.observe(canvas); size();
-  const puff = (n, c, vy) => { if (!calm) for (let i = 0; i < n; i++) bits.push({ x: tower.x, y: tower.y + 8, vx: (Math.random() - .5) * 190, vy: Math.random() * vy, t: .5, c }); };
+  const puff = (n, c, vy, x = tower.x, y = tower.y + 8) => { if (!calm) for (let i = 0; i < n; i++) bits.push({ x, y, vx: (Math.random() - .5) * 260, vy: Math.random() * vy, t: .6, c }); };
+  const mid = () => Math.max(width / 2 / k - 30, Math.min(W + 30 - width / 2 / k, cx + tower.face * 50));
   function draw() {
-    const f = Math.max(0, tower.y / FH), [a, b, far, stone, edge] = THEMES[placeOf(Math.max(1, Math.round(f)))];
+    const z = placeOf(Math.max(1, tower.floor)), [a, b, far, stone, edge] = THEMES[z]; view = view === null ? mid() : view;
+    const X = x => width / 2 + (x - view) * k, Y = y => height * .68 - (y - cy) * k;
     const sky = g.createLinearGradient(0, 0, 0, height); sky.addColorStop(0, a); sky.addColorStop(1, b); g.fillStyle = sky; g.fillRect(0, 0, width, height);
-    const ox = (width - W * k) / 2, Y = y => height * .66 - (y - cam) * k, X = x => ox + x * k;
-    g.fillStyle = far; g.globalAlpha = .45; // far spires drift slowly past
-    for (let i = -1; i < width / 190 + 1; i++) { const h = 170 + (i * 97 % 90 + 90) % 90, y = height - h + (cam * .06) % 130; g.beginPath(); g.moveTo(i * 190 + 20, height); g.lineTo(i * 190 + 34, y); g.lineTo(i * 190 + 80, y - 70); g.lineTo(i * 190 + 126, y); g.lineTo(i * 190 + 140, height); g.fill(); }
-    g.globalAlpha = .3; g.fillRect(ox, 0, W * k, height); g.globalAlpha = 1;
-    const brick = 55; g.fillStyle = far; g.globalAlpha = .35; // back wall
-    for (let y = Math.floor((cam - 300) / brick) * brick; y < cam + 700; y += brick) { const n = Math.round(y / brick); g.fillRect(X((n * 131 % 380 + 380) % 380 + 20), Y(y), 58 * k, 5 * k); g.fillRect(X((n * 211 % 400 + 400) % 400), Y(y + 26), 40 * k, 5 * k); }
-    g.globalAlpha = 1; g.fillStyle = stone; g.fillRect(ox - 26 * k, 0, 26 * k, height); g.fillRect(ox + W * k, 0, 26 * k, height);
-    g.fillStyle = edge; for (let y = Math.floor((cam - 400) / 160) * 160; y < cam + 800; y += 160) { g.fillRect(ox - 30 * k, Y(y), 34 * k, 9 * k); g.fillRect(ox + W * k - 4 * k, Y(y), 34 * k, 9 * k); }
-    for (let n = Math.max(0, Math.floor(cam / FH) - 4); n < cam / FH + 7; n++) {
-      if (n > tower.lock || tower.gone(n)) continue;
-      const p = platform(n), shake = tower.crumbled.has(n) && !calm ? Math.sin(tower.time * 70) * 2 : 0, x = X(tower.px(p) - p.w / 2 + shake), y = Y(n * FH), w = p.w * k;
-      if (n === 0) { g.fillStyle = stone; g.fillRect(0, y, width, height); }
-      g.fillStyle = ink; g.beginPath(); g.roundRect(x - 2, y - 2, w + 4, 22 * k + 4, 7 * k); g.fill();
-      g.fillStyle = p.type === 'crumble' ? '#a8683c' : stone; g.beginPath(); g.roundRect(x, y, w, 22 * k, 6 * k); g.fill();
-      g.fillStyle = p.type === 'moving' ? '#35d6c0' : p.type === 'spring' ? '#ff4f9a' : p.type === 'crumble' ? '#e8b078' : edge; g.beginPath(); g.roundRect(x, y, w, 8 * k, 5 * k); g.fill();
-      if (p.type === 'crumble') { g.strokeStyle = ink; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(x + w * .3, y); g.lineTo(x + w * .38, y + 12 * k); g.lineTo(x + w * .32, y + 22 * k); g.moveTo(x + w * .7, y); g.lineTo(x + w * .62, y + 22 * k); g.stroke(); }
-      if (p.type === 'spring') { g.fillStyle = '#ff4f9a'; g.beginPath(); g.ellipse(x + w / 2, y, w * .3, 9 * k, 0, Math.PI, 0); g.fill(); }
-      if (p.type === 'camp' && n) { g.fillStyle = ink; g.fillRect(X(40), Y(n * FH + 58), 4 * k, 58 * k); g.fillStyle = n <= tower.s.camp ? '#35d6c0' : '#fff1dc'; g.beginPath(); g.moveTo(X(44), Y(n * FH + 58)); g.lineTo(X(98), Y(n * FH + 46)); g.lineTo(X(44), Y(n * FH + 30)); g.fill(); g.fillStyle = ink; g.font = `800 ${14 * k}px Lexend,sans-serif`; g.textAlign = 'left'; g.fillText(n, X(49), Y(n * FH + 39)); }
-      if (tower.gemAt(n)) { const gx = X(tower.px(p)), gy = Y(n * FH + 32 + Math.sin(tower.time * 3 + n) * 3), r = 11 * k; g.fillStyle = '#fff1dc'; g.strokeStyle = ink; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(gx, gy - r * 1.2); g.lineTo(gx + r, gy); g.lineTo(gx, gy + r * 1.2); g.lineTo(gx - r, gy); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#35d6c0'; g.beginPath(); g.moveTo(gx, gy - r * .7); g.lineTo(gx + r * .6, gy); g.lineTo(gx, gy + r * .7); g.fill(); }
+    const pic = scene(z), h = Math.max(height, width / 2.6), w = h * 2, shift = -(view * k * .28); // slides slowly, mirrored so it never ends
+    if (pic.ready) for (let i = Math.floor(-shift / w); i * w + shift < width; i++) { const x = i * w + shift; g.save(); if (i & 1) { g.translate(x + w, 0); g.scale(-1, 1); } else g.translate(x, 0); g.drawImage(pic, 0, height - h, w + 1, h); g.restore(); }
+    g.globalAlpha = .28; g.fillStyle = b; g.fillRect(0, 0, width, height); g.globalAlpha = 1; // haze, so islands stand out
+    for (let i = 0; i < 3; i++) { // friends fly by
+      const span = width + 400, dir = i & 1 ? -1 : 1, t = calm ? i * 300 : now * (38 + i * 17) + i * 520, x = ((t - dir * view * k * .4) % span + span) % span - 200, sz = (110 + i * 34) * Math.min(1.3, k), im = pal(friends[(z + i) % friends.length], !calm && Math.sin(now * (6 - i) + i) > 0 ? 1 : '');
+      if (im.ready) { g.save(); g.translate(dir > 0 ? x : width - x, height * (.14 + i * .13) + Math.sin(now + i * 2) * 12); g.scale(dir, 1); g.globalAlpha = .6; g.drawImage(im, -sz / 2, -sz / 4, sz, sz / 2); g.restore(); }
     }
-    for (const p of bits) { g.globalAlpha = Math.max(0, p.t * 2); g.fillStyle = p.c; g.fillRect(X(p.x) - 3 * k, Y(p.y) - 3 * k, 6 * k, 6 * k); } g.globalAlpha = 1;
-    const air = tower.on === null, flapping = wing > 0 || (air && input.hold && tower.vy < 0 && Math.sin(tower.time * 22) > 0), pic = flapping ? down : up, h = (egg ? 60 : 92) * k, w = h * 1.6;
-    if (pic.complete && pic.naturalWidth) { g.save(); g.translate(X(tower.x), Y(tower.y)); g.scale(tower.face, 1); if (air && !calm) g.rotate(Math.max(-.3, Math.min(.3, -tower.vy / 2200))); g.drawImage(pic, -w * (egg ? .417 : .43), -h * .95, w, h); g.restore(); }
+    const [dust, fall] = DUST[z]; g.fillStyle = dust; g.globalAlpha = .7;
+    for (let i = 0; i < 34; i++) { const x = ((i * 173 - view * k * .5 + (calm ? 0 : Math.sin(now * .8 + i) * 18)) % width + width) % width, y = ((i * 97 + (cy * k * .5) - (calm ? 0 : now * fall * (1 + i % 3 * .4))) % height + height) % height, r = (1.5 + i % 3) * k; if (z === 3) g.fillRect(x, y, 1.5, 14 * k); else { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }
+    g.globalAlpha = 1;
+    for (let f = Math.max(0, Math.floor(cy / FH) - 2); f <= Math.floor(cy / FH) + 3 && f <= tower.lock; f++) {
+      const r = row(f), base = f * FH;
+      if (f < tower.lock) { // the way up
+        const l = r.lift, x = X(l.x);
+        if (l.type === 'wind') { const up = g.createLinearGradient(0, Y(base + FH), 0, Y(base)); up.addColorStop(0, '#fff1dc00'); up.addColorStop(1, '#fff1dc99'); g.fillStyle = up; g.fillRect(x - 52 * k, Y(base + FH - 12), 104 * k, (FH - 12) * k); g.strokeStyle = '#fff'; g.lineWidth = 4 * k; g.lineCap = 'round'; for (let i = 0; i < 5; i++) { const q = ((calm ? 0 : now * 150) + i * 52) % (FH - 40), wx = x + (i * 37 % 80 - 40) * k; g.beginPath(); g.moveTo(wx, Y(base + q)); g.quadraticCurveTo(wx + 10 * k, Y(base + q + 16), wx, Y(base + q + 32)); g.stroke(); } }
+      }
+      for (const p of r.isles) {
+        if (tower.gone(p)) continue;
+        const shake = tower.crumbled.has(p) && !calm ? Math.sin(now * 70) * 2 : 0, x = X(tower.px(p) - p.w / 2 + shake), y = Y(p.y), w = p.w * k; if (x > width || x + w < 0) continue;
+        g.fillStyle = p.type === 'crumble' ? '#a8683c' : stone; g.strokeStyle = ink; g.lineWidth = 3 * k; g.beginPath();
+        if (p.type === 'camp') { g.rect(x, y, w, f ? 40 * k : height); } else { g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w * .9, y + 24 * k); g.lineTo(x + w * .72, y + 32 * k); g.lineTo(x + w * .56, y + 58 * k); g.lineTo(x + w * .4, y + 36 * k); g.lineTo(x + w * .1, y + 24 * k); g.closePath(); } g.stroke(); g.fill();
+        g.fillStyle = p.type === 'moving' ? '#35d6c0' : p.type === 'bounce' ? '#ff4f9a' : p.type === 'crumble' ? '#e8b078' : edge; g.beginPath(); g.roundRect(x - 3 * k, y - 2 * k, w + 6 * k, 12 * k, 6 * k); g.fill(); g.lineWidth = 2 * k; g.stroke();
+        if (p.type === 'crumble') { g.beginPath(); g.moveTo(x + w * .3, y); g.lineTo(x + w * .4, y + 30 * k); g.moveTo(x + w * .7, y); g.lineTo(x + w * .6, y + 34 * k); g.stroke(); }
+        if (p.type === 'bounce') { g.fillStyle = '#ff4f9a'; g.beginPath(); g.ellipse(x + w / 2, y, w * .34, 14 * k, 0, Math.PI, 0); g.fill(); g.stroke(); }
+      }
+      if (f < tower.lock && r.lift.type === 'spring') { const x = X(r.lift.x), y = Y(base); g.strokeStyle = ink; g.lineWidth = 4 * k; g.beginPath(); for (let i = 0; i < 4; i++) g.lineTo(x + (i & 1 ? 12 : -12) * k, y - i * 6 * k); g.stroke(); g.fillStyle = '#ffd34d'; g.lineWidth = 2.5 * k; g.beginPath(); g.roundRect(x - 32 * k, y - 28 * k, 64 * k, 11 * k, 5 * k); g.fill(); g.stroke(); }
+      const sx = X(W - r.lift.x + r.dir * 78), sy = Y(base); g.fillStyle = ink; g.fillRect(sx - 3 * k, sy - 52 * k, 6 * k, 52 * k); // signpost: floor number and direction
+      g.fillStyle = r.camp && f <= tower.s.camp ? '#35d6c0' : '#fff1dc'; g.strokeStyle = ink; g.lineWidth = 2.5 * k; g.beginPath(); const q = r.dir * k; g.moveTo(sx - 26 * q, sy - 70 * k); g.lineTo(sx + 20 * q, sy - 70 * k); g.lineTo(sx + 38 * q, sy - 55 * k); g.lineTo(sx + 20 * q, sy - 40 * k); g.lineTo(sx - 26 * q, sy - 40 * k); g.closePath(); g.fill(); g.stroke(); g.fillStyle = ink; g.font = `800 ${17 * k}px Lexend,sans-serif`; g.textAlign = 'center'; g.fillText(f, sx, sy - 49 * k);
+      for (const m of r.gems) if (!tower.s.got.includes(m.id)) { const gx = X(m.x), gy = Y(m.y + (calm ? 0 : Math.sin(now * 3 + m.id) * 5)), d = 14 * k; g.fillStyle = '#fff1dc'; g.strokeStyle = ink; g.lineWidth = 2.5 * k; g.beginPath(); g.moveTo(gx, gy - d * 1.2); g.lineTo(gx + d, gy); g.lineTo(gx, gy + d * 1.2); g.lineTo(gx - d, gy); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#35d6c0'; g.beginPath(); g.moveTo(gx, gy - d * .7); g.lineTo(gx + d * .6, gy); g.lineTo(gx, gy + d * .7); g.fill(); }
+      for (const e of r.foes) if (!tower.popped.has(e.id) && !tower.gone(e.isle)) { // grumbles: round, cross and easy to pop
+        const x = X(tower.foeX(e)), hop = calm ? 0 : Math.abs(Math.sin(now * 6 + e.phase)) * 5, y = Y(e.isle.y + hop), s = 20 * k; g.fillStyle = ['#8a3fae', '#5a6fc4', '#e0663a', '#3fa35a', '#c03f7c'][z]; g.strokeStyle = ink; g.lineWidth = 2.5 * k;
+        g.beginPath(); g.moveTo(x - s, y); g.quadraticCurveTo(x - s * 1.15, y - s * 1.7, x, y - s * 1.75); g.quadraticCurveTo(x + s * 1.15, y - s * 1.7, x + s, y); g.closePath(); g.fill(); g.stroke();
+        g.beginPath(); g.moveTo(x - s * .7, y - s * 1.45); g.lineTo(x - s * .8, y - s * 2.1); g.lineTo(x - s * .25, y - s * 1.7); g.moveTo(x + s * .7, y - s * 1.45); g.lineTo(x + s * .8, y - s * 2.1); g.lineTo(x + s * .25, y - s * 1.7); g.fill(); g.stroke();
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(x - s * .36, y - s, s * .3, 0, 7); g.arc(x + s * .36, y - s, s * .3, 0, 7); g.fill(); g.fillStyle = ink; g.beginPath(); g.arc(x - s * .3, y - s * .95, s * .13, 0, 7); g.arc(x + s * .3, y - s * .95, s * .13, 0, 7); g.fill(); g.lineWidth = 3 * k; g.beginPath(); g.moveTo(x - s * .7, y - s * 1.4); g.lineTo(x - s * .15, y - s * 1.2); g.moveTo(x + s * .7, y - s * 1.4); g.lineTo(x + s * .15, y - s * 1.2); g.moveTo(x - s * .3, y - s * .4); g.quadraticCurveTo(x, y - s * .65, x + s * .3, y - s * .4); g.stroke(); }
+    }
+    for (const p of bits) { g.globalAlpha = Math.max(0, Math.min(1, p.t * 2)); g.fillStyle = p.c; g.fillRect(X(p.x) - 4 * k, Y(p.y) - 4 * k, 8 * k, 8 * k); } g.globalAlpha = 1;
+    const air = !tower.on, beat = wing > 0 || (air && input.hold && tower.vy < 0 && Math.sin(now * 18) > 0), im = air ? (beat ? down : up) : sit, blink = tower.safe > 0 && Math.sin(now * 40) > 0;
+    if (im.ready) {
+      g.save(); g.translate(X(tower.x), Y(tower.y)); g.scale(tower.face, 1); if (blink) g.globalAlpha = .4;
+      if (tower.flame > 0) { const n = 1 - Math.abs(tower.flame / .28 - .5) * 2, len = (70 + 90 * n) * k, y = (egg ? -30 : air ? -52 : -66) * k, x0 = (egg ? 18 : 50) * k; for (const [c, m] of [['#fff1dc', 1], [flame, .66]]) { g.fillStyle = c; g.beginPath(); g.moveTo(x0, y); g.quadraticCurveTo(x0 + len * m * .5, y - 34 * k * m, x0 + len * m, y - 14 * k * m); g.quadraticCurveTo(x0 + len * m * .8, y, x0 + len * m, y + 16 * k * m); g.quadraticCurveTo(x0 + len * m * .5, y + 28 * k * m, x0, y + 5 * k); g.fill(); } }
+      if (air && !egg) { if (!calm) g.rotate(Math.max(-.35, Math.min(.35, -tower.vy / 1900))); const w = 150 * k; g.drawImage(im, -w * .55, -w * .44, w, w / 2); }
+      else { const h = (egg ? 66 : 100) * k, w = h * 1.6; if (egg && air && !calm) g.rotate(tower.vx / 900 * tower.face); g.drawImage(im, -w * (egg ? .5 : .43), -h * .95, w, h); }
+      g.restore();
+    }
   }
-  function frame(now) {
-    raf = requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (paused) return;
-    left += dt; const events = [];
-    while (left >= 1 / 120) { left -= 1 / 120; events.push(...tower.step(1 / 120, input)); input.press = false; }
-    for (const e of events) { if (e === 'flap' || e === 'jump') { wing = .16; puff(5, '#fff1dc', 60); } if (e === 'gem') puff(12, '#35d6c0', 200); if (e === 'camp' || e === 'spring') puff(16, '#ffd34d', 260); }
-    wing -= dt; for (const p of bits) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 400 * dt; } while (bits.length && bits[0].t <= 0) bits.shift();
-    cam += (Math.max(tower.y, FH * .6) - cam) * Math.min(1, dt * 6); draw(); onFrame(); if (events.length) onEvents(events);
+  function frame(t) {
+    raf = requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (paused) return;
+    left += dt; now += dt; const events = [];
+    while (left >= 1 / 120) { left -= 1 / 120; events.push(...tower.step(1 / 120, input)); input.press = input.fire = false; }
+    for (const e of events) { if (e === 'flap' || e === 'jump') { wing = .16; puff(6, '#fff1dc', 60); } if (e === 'gem') puff(14, '#35d6c0', 240); if (e === 'camp' || e === 'spring' || e === 'lift') puff(18, '#ffd34d', 300); if (e === 'bump') puff(8, '#fff1dc', 200); }
+    for (const p of tower.pops.splice(0)) for (const c of ['#ff4f9a', '#ffd34d', '#35d6c0']) puff(8, c, 320, p.x, p.y);
+    wing -= dt; for (const p of bits) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 500 * dt; } while (bits.length && bits[0].t <= 0) bits.shift();
+    const e = Math.min(1, dt * 5); cx = tower.x; view += ((view === null ? 0 : mid()) - view) * e; cy += (tower.y - cy) * Math.min(1, dt * 6); draw(); onFrame(); if (events.length) onEvents(events);
   }
   raf = requestAnimationFrame(frame);
-  return { input, pause(v) { paused = v; Object.assign(input, { left: false, right: false, hold: false, press: false }); }, get paused() { return paused; }, stop() { cancelAnimationFrame(raf); ro.disconnect(); } };
+  return { input, pause(v) { paused = v; Object.assign(input, { left: false, right: false, hold: false, press: false, fire: false }); }, get paused() { return paused; }, stop() { cancelAnimationFrame(raf); ro.disconnect(); } };
 }

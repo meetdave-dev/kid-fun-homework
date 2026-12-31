@@ -20,25 +20,28 @@ test('every bank word and sentence has a recording', () => {
     assert(fs.statSync(new URL(`../www/audio/${w.toLowerCase()}${end}.mp3`, import.meta.url)).size > 2000, w + end);
 });
 import * as T from '../www/js/tower.js';
-// A simple robot climbs the real physics. Every floor must be possible, and one tank must last a fair while.
-test('a robot can climb 60 floors, and bosses block the way', () => {
-  const s = T.newTower(); let t = new T.Tower(s), used = 0, stuck = 0, last = 0;
-  while (s.best < 60) {
-    assert(stuck++ < 120 * 60 * 20, `stuck near floor ${s.best}`);
-    if (s.energy < 1) { s.energy = 40; }
-    const on = t.on, aim = (last = on ?? last) + 1, goal = T.platform(on === null && t.vy < 0 && t.y < aim * T.FH - 50 && !t.flap ? Math.max(0, Math.floor(t.y / T.FH)) : aim), here = on !== null && T.platform(on), gx = goal.type === 'camp' ? t.x : t.px(goal);
-    const dx = gx - t.x, reach = goal.w / 2 + 75, i = { left: dx < -6, right: dx > 6, hold: true, press: false };
-    if (on !== null) {
-      if (Math.abs(dx) < reach || here.type === 'crumble') i.press = true;
-      else { const e = here.w / 2 - 8, off = t.x - t.px(here); if ((dx > 0 && off > e) || (dx < 0 && off < -e)) { i.left = i.right = false; if (goal.type !== 'moving' || Math.abs(dx) < reach + 45) i.press = true; } }
-    } else if (t.vy < 60 && t.flap && t.y < goal.f * T.FH + 20) i.press = true;
-    const was = s.energy, ev = t.step(1 / 120, i); if (s.energy < was) used++;
-    assert(t.y <= t.lock * T.FH + 96);
-    if (ev.includes('spring')) last = Math.round(t.y / T.FH);
-    if (ev.includes('boss')) { assert.equal(t.on, t.lock); s.cleared++; }
+// A simple robot plays the real physics. Every floor must be possible, and three words must buy a good long run.
+test('a robot can cross and climb 60 floors, and bosses block the way', () => {
+  const s = T.newTower(), t = new T.Tower(s); let used = 0, bumps = 0, pops = 0, was, at = t.on, from = 0;
+  for (let n = 0; s.best < 60; n++) {
+    assert(n - from < 120 * 120, `stuck near floor ${s.best}`);
+    if (s.energy < 1) s.energy = 40;
+    if (t.on) at = t.on;
+    const r = T.row(at.f), last = at.i === r.isles.length - 1, goal = last ? null : r.isles[at.i + 1], gx = goal ? t.px(goal) : r.lift.x, dx = gx - t.x, i = { left: dx < -6, right: dx > 6, hold: true, press: false, fire: n % 60 === 0 };
+    if (goal && t.on) { const edge = at.w / 2 - (t.x - t.px(at)) * r.dir; if (edge < 12 || at.type === 'crumble') i.press = true; }
+    if (goal && !t.on && t.vy < 0 && t.y < goal.y + 40 && Math.abs(dx) > goal.w / 2) i.press = true;
+    was = s.energy; const best = s.best, ev = t.step(1 / 120, i); if (s.energy < was) used++;
+    if (s.best > best) from = n;
+    if (ev.includes('spring')) at = [...T.row(t.floor).isles].sort((a, b) => Math.abs(t.px(a) - t.x) - Math.abs(t.px(b) - t.x))[0];
+    if (ev.includes('bump')) bumps++; if (ev.includes('pop')) pops++;
+    assert(t.y <= t.lock * T.FH + 221);
+    if (ev.includes('boss')) { assert.equal(t.on.f, t.lock); s.cleared++; }
   }
-  console.log(`# robot: ${used} energy for 60 floors, ${s.gems} gems`);
-  assert(used < 60 * 5);
+  console.log(`# robot: ${used} energy for 60 floors, ${s.gems} gems, ${pops} pops, ${bumps} bumps`);
+  assert(used < 60 * 6);
+});
+test('no gap is wider than a jump and flap', () => {
+  for (let f = 1; f < 200; f++) { const r = T.row(f); for (let i = 1; i < r.isles.length; i++) { const a = r.isles[i - 1], b = r.isles[i]; assert(Math.abs(a.x - b.x) - a.w / 2 - b.w / 2 + a.amp + b.amp < 290, `floor ${f}`); } }
 });
 test('the tower remembers camps and tricky words earn more', () => {
   const t = new T.Tower({ ...T.newTower(), camp: 15, cleared: 1 }); assert.equal(t.y, 15 * T.FH);

@@ -145,7 +145,7 @@ const screens = {
     return `<section class="tower"><canvas id="sky" role="img" aria-label="Dragon Tower game"></canvas>
       <div class="hud"><button data-act="leave">Leave</button><div class="info"><strong id="floor"></strong><div class="fuel"><i id="fuel"></i></div><span id="gems"></span></div><button data-act="fuel">Get energy</button></div>
       <p id="toast" role="status"></p>
-      <div class="pads"><button data-pad="left" aria-label="Left">◀</button><button data-pad="right" aria-label="Right">▶</button><button data-pad="jump" class="go">Jump</button></div>
+      <div class="pads"><button data-pad="left" aria-label="Left">◀</button><button data-pad="right" aria-label="Right">▶</button><button data-pad="fire" class="flame">Fire</button><button data-pad="jump" class="go">Jump</button></div>
       <div class="over" id="over" hidden></div></section>`;
   },
   bossintro() {
@@ -217,8 +217,8 @@ function runTower() {
   const s = tower(player), at = i => document.getElementById(i), toast = t => { at('toast').textContent = t; clearTimeout(toast.t); toast.t = setTimeout(() => { if (at('toast')) at('toast').textContent = ''; }, 2600); };
   climb ||= new T.Tower(s); climb.told = '';
   const stage = stageOf(spelled(player));
-  game = play(at('sky'), climb, { art: dragon(kind(player), stage), egg: stage === 0,
-    onFrame() { const f = Math.max(0, Math.floor(climb.y / T.FH + .01)); at('floor').textContent = `Floor ${f}`; at('fuel').style.width = `${100 * s.energy / T.MAX_ENERGY}%`; at('gems').textContent = `${s.gems} gems`; },
+  game = play(at('sky'), climb, { art: dragon(kind(player), stage), kind: kind(player), flame: T.FLAMES[s.flame][1], egg: stage === 0,
+    onFrame() { const f = climb.floor; at('floor').textContent = `Floor ${f}`; at('fuel').style.width = `${100 * s.energy / T.MAX_ENERGY}%`; at('gems').textContent = `${s.gems} gems`; },
     onEvents(list) {
       for (const e of list) {
         if (view !== 'tower') return;
@@ -229,10 +229,10 @@ function runTower() {
         if (e === 'gem' || e === 'camp') save();
       }
     } });
-  toast(climb.y < 1 ? 'Arrow keys to move, space to jump. Jump again in the air to flap, and hold to glide.' : T.PLACES[placeOf(climb.y / T.FH + 1)]);
+  toast(climb.y < 1 ? 'Follow the signs! Arrows to move, space to jump, F for fire. Jump again in the air to flap, and hold to glide.' : T.PLACES[placeOf(climb.floor + 1)]);
 }
-const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'jump', w: 'jump', ' ': 'jump' };
-function pad(name, down) { if (!game || game.paused) return; if (name === 'jump') { if (down && !game.input.hold) game.input.press = true; game.input.hold = down; } else game.input[name] = down; }
+const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'jump', w: 'jump', ' ': 'jump', f: 'fire', x: 'fire', ArrowDown: 'fire' };
+function pad(name, down) { if (!game || game.paused) return; if (name === 'fire') { if (down) game.input.fire = true; } else if (name === 'jump') { if (down && !game.input.hold) game.input.press = true; game.input.hold = down; } else game.input[name] = down; }
 function go(v) { view = v; note = ''; arm = ''; if (v !== 'round') speech.stop(); draw(true); }
 
 function begin(words, mode, extra) {
