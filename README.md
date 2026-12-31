@@ -6,6 +6,10 @@ Spelling practice for iPad. Plain HTML, CSS and JavaScript with no build step.
 - `www/js/dragon.js`: dragon art and growth stages.
 - `www/js/platform.js`: speech, storage, clipboard. The only device-specific code.
 
+## Voice
+`www/audio` holds a recording of every built-in word and sentence, made with the open-source Kokoro voice `am_michael`.
+After changing `words.json`, run `tools/record_voice.py` (`--only word,word` for a few). School words use the iPad's voice.
+
 ## Website
 Each push to `main` runs the tests and publishes `www` with GitHub Pages. A secret word is asked for once per device.
 It keeps casual visitors out and is not real security. To change it, replace the SHA-256 value in `platform.js`.

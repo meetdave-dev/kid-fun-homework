@@ -15,3 +15,7 @@ test('schedule', () => {
   assert.deepEqual([E.record(e, false, '2027-01-03').box, E.record(e, false, '2027-01-03').due], [0, '2027-01-04']);
 });
 test('parse lists', () => assert.deepEqual(E.parseWords('1. cat, dog\ntheir: They lost their hats.\nCat\ndon\u2019t'), [{w:'cat',s:''},{w:'dog',s:''},{w:'their',s:'They lost their hats.'},{w:"don't",s:''}]));
+test('every bank word and sentence has a recording', () => {
+  for (const [w] of bank.levels.flatMap(x => x.lists.flatMap(l => l.words))) for (const end of ['', '-s'])
+    assert(fs.statSync(new URL(`../www/audio/${w.toLowerCase()}${end}.mp3`, import.meta.url)).size > 2000, w + end);
+});

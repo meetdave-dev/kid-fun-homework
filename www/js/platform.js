@@ -26,21 +26,43 @@ export const gate = {
     return true;
   }
 };
+// Speech. Built-in words play recordings from audio/; anything else uses the device's own voice.
 const synth = globalThis.speechSynthesis;
-let current;
+const player = new Audio();
+// A moment of silence, played on the first tap, so iPadOS lets this player speak later.
+const SILENCE = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==';
+const clips = new Map(); // name -> promise of a blob address
+let current, turn = 0, primed = false;
+const clip = name => {
+  if (!clips.has(name)) {
+    const p = fetch(`audio/${encodeURIComponent(name)}.mp3`).then(r => { if (!r.ok) throw Error(r.status); return r.blob(); }).then(b => URL.createObjectURL(b));
+    p.catch(() => clips.delete(name)); clips.set(name, p);
+  }
+  return clips.get(name);
+};
 export const speech = {
   available: !!synth && 'SpeechSynthesisUtterance' in globalThis,
+  prepare(names) { names.forEach(n => clip(n).catch(() => {})); },
   // Call from a tap: iPadOS will not speak until the person has touched the page.
-  say(text, rate = 0.85) {
+  async say(text, { rate = 1, name } = {}) {
+    this.stop(); const mine = ++turn;
+    if (!name) return this.device(text, rate);
+    if (!primed) { primed = true; player.src = SILENCE; player.play().catch(() => {}); }
+    try {
+      const src = await clip(name); if (mine !== turn) return;
+      player.src = src; player.preservesPitch = true; player.defaultPlaybackRate = player.playbackRate = rate;
+      await player.play();
+    } catch { if (mine === turn) this.device(text, rate); }
+  },
+  device(text, rate) {
     if (!this.available) return;
-    synth.cancel();
     current = new SpeechSynthesisUtterance(text);
     const v = synth.getVoices().filter(x => /^en[-_]US/i.test(x.lang));
     current.voice = v.find(x => /premium|enhanced|samantha/i.test(x.name + x.voiceURI)) || v.find(x => x.default) || v[0] || null;
-    current.lang = 'en-US'; current.rate = rate;
+    current.lang = 'en-US'; current.rate = rate * 0.85;
     synth.speak(current);
   },
-  stop() { synth?.cancel(); }
+  stop() { turn++; player.pause(); synth?.cancel(); }
 };
 if (speech.available) synth.getVoices();
 export const copy = text => navigator.clipboard.writeText(text);

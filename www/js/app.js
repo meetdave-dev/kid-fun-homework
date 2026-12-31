@@ -68,7 +68,7 @@ const screens = {
     const key = c => `<button type="button" data-key="${esc(c)}" aria-label="${c === "'" ? 'apostrophe' : c === '-' ? 'hyphen' : c}">${esc(c)}</button>`;
     return `<section class="stage"><div class="wrap"><div class="row between" style="width:100%"><button data-act="quit">Stop</button><span>${r.i + 1} of ${r.words.length}</span></div>
       ${pic(player, r.ok)}<div class="row" style="justify-content:center"><button class="go" data-act="say">Hear word</button><button data-act="slow">Slowly</button>${s ? '<button data-act="sentence">Sentence</button>' : ''}</div>
-      ${s ? `<p>${esc(s)}</p>` : ''}${speech.available ? '' : '<p>This browser has no voice. Ask someone to read the words aloud.</p>'}
+      ${s ? `<p>${esc(s)}</p>` : ''}${speech.available || recorded(x) ? '' : '<p>This browser has no voice. Ask someone to read the words aloud.</p>'}
       <div class="tray" id="tray">${shown}</div>
       <p role="status">${r.miss ? `You wrote <strong>${esc(r.miss)}</strong>. Study the underlined letters.` : esc(r.msg)}</p>
       ${r.miss ? '<button class="go" data-act="retry">Hide it and try again</button>' : r.ok ? '<button class="go" data-act="next">Next word</button>' : ''}</div></section>
@@ -109,8 +109,11 @@ function begin(words, mode) {
   if (!words.length) return;
   round = { stage: stageOf(spelled(player)), words, mode, i: 0, typed: '', msg: '', miss: '', ok: false, failed: false, results: [] };
   go('round'); say();
+  speech.prepare(words.flatMap(x => [recorded(x), recordedSentence(x)]).filter(Boolean));
 }
-const say = rate => speech.say(round.words[round.i].w, rate);
+const recorded = x => sentences().has(E.id(x.w)) ? E.id(x.w) : undefined;
+const recordedSentence = x => recorded(x) && sentences().get(E.id(x.w)) === x.s ? `${E.id(x.w)}-s` : undefined;
+const say = rate => { const x = round.words[round.i]; speech.say(x.w, { rate, name: recorded(x) }); };
 function mark(right) {
   const x = round.words[round.i], k = E.id(x.w), today = E.dayKey();
   round.results.push({ w: x.w, s: x.s, typed: round.typed, right });
@@ -147,7 +150,7 @@ const acts = {
   practice: i => begin(E.pickRound(allLists(player).find(l => l.id === i).words, player.progress, E.dayKey()), 'practice'),
   test: i => begin(E.shuffle(allLists(player).find(l => l.id === i).words), 'test'),
   missed: () => begin(round.results.filter(x => !x.right).map(({ w, s }) => ({ w, s })), 'practice'),
-  say: () => say(), slow: () => say(0.45), sentence: () => speech.say(round.words[round.i].s), next,
+  say: () => say(), slow: () => say(0.65), sentence: () => speech.say(round.words[round.i].s, { name: recordedSentence(round.words[round.i]) }), next,
   retry: () => { round.miss = ''; round.typed = ''; round.msg = 'Now spell it from memory.'; draw(true); say(); },
   edit: i => { editing = i; go('manage'); }, canceledit: () => { editing = null; go('manage'); },
   del: i => { if (arm !== i) arm = i; else { data.lists = data.lists.filter(l => l.id !== i); if (editing === i) editing = null; arm = ''; save(); } redraw(); },
