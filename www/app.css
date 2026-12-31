@@ -34,7 +34,7 @@ table{width:100%;border-collapse:collapse}td{padding:10px 6px 10px 0;border-bott
 .scene p{background:#ffe3b0;color:var(--dark);padding:8px 14px;border-radius:10px;justify-self:start}.scene label{background:#ffe3b0;color:var(--dark);padding:12px 14px;border-radius:12px}.scene .week span{background:#ffe3b0}.scene .week .on{background:var(--yel)}.scene p.grew{background:var(--yel);font-size:22px;font-weight:800}
 .stage{background:linear-gradient(#ffc56e,#f98650)}.stage .dragon{width:auto;max-width:100%;height:clamp(100px,24vh,300px)}
 .go .dragon{max-width:300px;margin:0 auto 10px}.grid.small{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))}.pick{background:#ffb066;color:var(--dark)}.pick[aria-pressed=true]{outline:5px solid var(--yel);outline-offset:2px}
-.grow{background:#ffb066;color:var(--dark);text-align:center}.grow.later .dragon{filter:brightness(0);opacity:.45}
+.grow{background:#ffb066;color:var(--dark);text-align:center}.pick svg{display:block;width:100%;max-height:120px;margin:0 auto 8px}.locked svg{width:100%;max-height:90px;filter:brightness(0);opacity:.45}.grow.later .dragon{filter:brightness(0);opacity:.45}
 @media(max-width:560px){.duo{grid-template-columns:minmax(0,1fr)}.duo>.dragon{max-width:270px;margin:auto}}
 @media(prefers-reduced-motion:no-preference){.duo>.dragon .flap,.stage .dragon .flap{animation:f 3.2s ease-in-out infinite;transform-origin:206px 164px}@keyframes f{50%{transform:rotate(7deg) scaleY(.94)}}.fire{animation:b .45s ease-out;transform-origin:362px 88px}@keyframes b{from{transform:scale(0)}}}
 .scene .blocks{flex-wrap:nowrap}.scene .blocks span{width:auto;flex:0 1 84px;font-size:clamp(28px,5vw,58px)}

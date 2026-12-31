@@ -97,3 +97,9 @@ test('two devices merge without losing anything', () => {
 test('the first boss can always be beaten by fixing misses, and three words buy a long climb', () => {
   assert(T.bossHearts(0) < T.SHIELDS); assert(T.FIXED * T.FUEL_WORDS >= 20); assert(T.fuelFor(true, false) * T.FUEL_WORDS >= 36);
 });
+import * as D from '../www/js/wardrobe.js';
+test('each boss unlocks one more prize, and the newest outfit wins when devices merge', () => {
+  assert.equal(new Set(D.REWARDS.map(r => r.id)).size, D.REWARDS.length); assert.deepEqual([D.owned(0).length, D.owned(2).length, D.owned(999).length], [0, 2, D.REWARDS.length]);
+  for (const r of D.REWARDS) assert(D.SLOTS.includes(r.slot) && (r.slot === 'skin' ? r.colors.length === 4 : r.art), r.id);
+  const m = S.merge(side({ player: { wear: { hat: 'cap' }, setAt: 5 } }), side({ player: { setAt: 2 } })); assert.deepEqual(m.player.wear, { hat: 'cap' });
+});

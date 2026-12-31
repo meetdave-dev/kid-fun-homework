@@ -4,7 +4,7 @@ const union = (a = [], b = []) => [...new Set([...a, ...b])].sort((x, y) => x < 
 const tries = e => e.right + e.wrong;
 const word = (a, b) => !a ? b : !b ? a : tries(b) > tries(a) || (tries(b) === tries(a) && (b.due > a.due || (b.due === a.due && b.box > a.box))) ? b : a;
 const by = (a = {}, b = {}, pick) => Object.fromEntries(union(Object.keys(a), Object.keys(b)).map(k => [k, pick(Object.hasOwn(a, k) ? a[k] : undefined, Object.hasOwn(b, k) ? b[k] : undefined)]));
-export const SETTINGS = ['name', 'level', 'dragon', 'dname'];
+export const SETTINGS = ['name', 'level', 'dragon', 'dname', 'wear'];
 
 function mergeTower(a, b) {
   if (!a || !b) return a || b;

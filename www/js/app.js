@@ -1,4 +1,5 @@
 import * as E from './engine.js';
+import { REWARDS, reward, owned } from './wardrobe.js';
 import { KINDS, STAGES, stageOf, dragon } from './dragon.js';
 import * as T from './tower.js';
 import { Dive, HEARTS } from './dive.js';
@@ -86,7 +87,9 @@ function known(p) { // every word this player could review, once each
 const spelled = p => Object.values(p.progress).filter(x => x.right > 0).length;
 const kind = p => p.dragon || KINDS[Math.max(0, data.players.indexOf(p)) * 2 % KINDS.length][0];
 const kindOptions = sel => KINDS.map(k => `<option value="${k[0]}" ${k[0] === sel ? 'selected' : ''}>${k[1]}</option>`).join('');
-const pic = (p, fire) => dragon(kind(p), stageOf(spelled(p)), fire && T.FLAMES[tower(p).flame][1]);
+const pic = (p, fire) => dragon(kind(p), stageOf(spelled(p)), fire && T.FLAMES[tower(p).flame][1], p.wear);
+const item = r => r.colors ? dragon(kind(player), 3, false, { skin: r.id }) : `<svg viewBox="-66 -56 132 112" aria-hidden="true">${r.art}</svg>`;
+const lower = r => r.name[0].toLowerCase() + r.name.slice(1), prize = r => `${r.colors ? '' : /s$/.test(r.name) ? 'some ' : 'a '}${lower(r)}`;
 const tower = p => p.tower ||= T.newTower();
 let climb = null, game = null; // the climb in progress, and the running canvas
 const bossName = p => T.BOSSES[tower(p).cleared % T.BOSSES.length];
@@ -138,7 +141,8 @@ const screens = {
     return `<section class="hero scene">${peaks}<div class="wrap duo"><div class="stack"><h1>Dragon den</h1><p>Your dragon grows each time you spell a new word right. You have ${n} so far.</p><label>Dragon name<input id="dname" data-dname="${p.id}" maxlength="20" value="${esc(dname(p))}"></label><div><button class="go" data-act="home">Done</button></div></div>${pic(p)}</div></section>
       <div class="wrap stack"><h2>Choose your dragon</h2><div class="grid small">${KINDS.map(k => `<button class="pick" data-act="kind" data-id="${k[0]}" aria-pressed="${k[0] === kind(p)}">${dragon(k[0], Math.max(st, 3))}${k[1]}</button>`).join('')}</div>
       <h2>Fire</h2><p>You have ${tower(p).gems} gems from Dragon Tower.</p><div class="grid small">${T.FLAMES.map(([t, c, cost], i) => { const has = tower(p).flames.includes(i); return `<button class="pick" data-act="flame" data-id="${i}" aria-pressed="${tower(p).flame === i}" ${has || tower(p).gems >= cost ? '' : 'disabled'}><svg viewBox="0 0 100 60" aria-hidden="true"><path d="M4 30Q40 -8 96 6Q76 24 94 52Q40 62 4 30Z" fill="#fff1dc"/><path d="M8 30Q40 8 76 16Q64 28 74 44Q40 50 8 30Z" fill="${c}"/></svg>${t}<br>${has ? (tower(p).flame === i ? 'In use' : 'Yours') : `${cost} gems`}</button>`; }).join('')}</div>
-      <h2>How it grows</h2><div class="grid small">${STAGES.map(([need, t], i) => `<div class="card grow ${i > st ? 'later' : ''}">${dragon(kind(p), i)}<h3>${t}</h3><p class="hint">${i === st ? 'Now' : i < st ? 'Reached' : `${need} words`}</p></div>`).join('')}</div></div>`;
+      <h2>Wardrobe</h2><p>${owned(tower(p).cleared).length} of ${REWARDS.length} unlocked. Every boss you beat unlocks another one. Tap something to put it on or take it off.</p><div class="grid small">${REWARDS.map((r, i) => i < tower(p).cleared ? `<button class="pick" data-act="wear" data-id="${r.id}" aria-pressed="${p.wear?.[r.slot] === r.id}">${item(r)}${r.name}</button>` : `<div class="card grow later locked">${item(r)}<p class="hint">Boss ${i + 1}</p></div>`).join('')}</div>
+      <h2>How it grows</h2><div class="grid small">${STAGES.map(([need, t], i) => `<div class="card grow ${i > st ? 'later' : ''}">${dragon(kind(p), i, false, p.wear)}<h3>${t}</h3><p class="hint">${i === st ? 'Now' : i < st ? 'Reached' : `${need} words`}</p></div>`).join('')}</div></div>`;
   },
   tower() {
     return `<section class="tower"><canvas id="sky" role="img" aria-label="Dragon Tower game"></canvas>
@@ -149,13 +153,13 @@ const screens = {
   },
   bossintro() {
     const n = tower(player).cleared, h = T.bossHearts(n);
-    return `<section class="stage"><div class="wrap">${boss(n)}<h1>${bossName(player)}</h1><p>This boss guards floor ${(n + 1) * T.STAGE}. It has ${h} hearts, and you have ${T.SHIELDS} shields.</p><p>Spell a word right to breathe fire. Tricky words hit twice as hard. A miss costs a shield, but fixing the word still lands a hit.</p>
+    return `<section class="stage"><div class="wrap">${boss(n)}<h1>${bossName(player)}</h1><p>This boss guards floor ${(n + 1) * T.STAGE}. It has ${h} hearts, and you have ${T.SHIELDS} shields.</p><p>Spell a word right to breathe fire. Tricky words hit twice as hard. A miss costs a shield, but fixing the word still lands a hit.</p>${REWARDS[n] ? `<p><strong>Win to unlock ${prize(REWARDS[n])}!</strong></p>` : ''}
       <div class="row"><button class="go" data-act="fight">Fight</button><button data-act="home">Not yet</button></div></div></section>`;
   },
   bossend() {
-    const r = round, won = r.hearts <= 0, missed = r.results.filter(x => !x.right);
-    return `<section class="stage"><div class="wrap">${won ? pic(player, true) : boss(r.boss)}<h1>${won ? `You beat ${T.BOSSES[r.boss % 5]}!` : `${T.BOSSES[r.boss % 5]} won this time`}</h1>
-      <p>${won ? `You earned 10 gems and a full tank. Next up: ${T.goesDown(tower(player).cleared) ? 'a dive down through' : 'a climb up through'} ${T.PLACES[tower(player).cleared % 5]}.` : 'Your spot in the tower is safe. Look over any words you missed, then try again.'}</p>${missed.length ? `<p>${missed.map(x => `<strong>${esc(x.w)}</strong>`).join(', ')}</p>` : ''}${gained(r)}
+    const r = round, won = r.hearts <= 0, got = won && REWARDS[r.boss], on = got && player.wear?.[got.slot] === got.id, missed = r.results.filter(x => !x.right);
+    return `<section class="stage"><div class="wrap">${won ? dragon(kind(player), stageOf(spelled(player)), T.FLAMES[tower(player).flame][1], got ? { ...player.wear, [got.slot]: got.id } : player.wear) : boss(r.boss)}<h1>${won ? `You beat ${T.BOSSES[r.boss % 5]}!` : `${T.BOSSES[r.boss % 5]} won this time`}</h1>
+      ${got ? `<p class="grew">You unlocked ${prize(got)}!</p><button ${on ? 'disabled' : 'class="go"'} data-act="wear" data-id="${got.id}">${on ? 'Looking good!' : 'Put it on'}</button>` : ''}<p>${won ? `You earned 10 gems and a full tank. Next up: ${T.goesDown(tower(player).cleared) ? 'a dive down through' : 'a climb up through'} ${T.PLACES[tower(player).cleared % 5]}.` : 'Your spot in the tower is safe. Look over any words you missed, then try again.'}</p>${missed.length ? `<p>${missed.map(x => `<strong>${esc(x.w)}</strong>`).join(', ')}</p>` : ''}${gained(r)}
       <div class="row">${won ? `<button class="go" data-act="climb">${T.goesDown(tower(player).cleared) ? 'Dive in' : 'Keep climbing'}</button>` : '<button class="go" data-act="fight">Fight again</button>'}<button data-act="home">Take a break</button></div></div></section>`;
   },
   round() {
@@ -215,7 +219,7 @@ function runTower() {
   if (climb?.stage !== s.cleared) climb = null;
   climb ||= T.goesDown(s.cleared) ? new Dive(s) : new T.Tower(s); climb.told = '';
   const stage = stageOf(spelled(player));
-  game = play(at('sky'), climb, { art: dragon(kind(player), stage), kind: kind(player), flame: T.FLAMES[s.flame][1], egg: stage === 0,
+  game = play(at('sky'), climb, { art: dragon(kind(player), stage, false, player.wear), kind: kind(player), wear: player.wear, flame: T.FLAMES[s.flame][1], egg: stage === 0,
     onFrame() { const f = climb.floor; at('floor').textContent = `Floor ${f}`; at('fuel').style.width = `${100 * s.energy / T.MAX_ENERGY}%`; at('gems').textContent = `${s.gems} gems`; const b = document.querySelector('[data-pad=jump]'), t = climb.on ? 'Jump' : !climb.dive && climb.flap ? 'Double jump' : 'Float'; if (b.textContent !== t) b.textContent = t; if (climb.dive && at('hearts').dataset.n !== `${climb.hearts}`) { at('hearts').dataset.n = climb.hearts; at('hearts').innerHTML = meter(climb.hearts, HEARTS, 'Hearts'); } },
     onEvents(list) {
       for (const e of list) {
@@ -310,7 +314,8 @@ const acts = {
       p.claimed = true; store.save(device); go('home'); return sync();
     }
     if (player) keep(); go(player ? 'home' : 'newme');
-  }, den: () => go('den'), kind: i => { if (!player.dname || KINDS.some(k => k[1] === player.dname)) player.dname = ''; player.dragon = i; save(); draw(); }, manage: () => go('manage'), quit: () => go(round.mode === 'fuel' ? 'tower' : round.mode === 'boss' || !round.results.length ? 'home' : 'done'),
+  }, den: () => go('den'), kind: i => { if (!player.dname || KINDS.some(k => k[1] === player.dname)) player.dname = ''; player.dragon = i; if (player.wear) player.wear = { ...player.wear, skin: '' }; save(); draw(); }, manage: () => go('manage'), quit: () => go(round.mode === 'fuel' ? 'tower' : round.mode === 'boss' || !round.results.length ? 'home' : 'done'),
+  wear: i => { const r = reward(i); if (!owned(tower(player).cleared).includes(r)) return; player.wear = { ...player.wear, [r.slot]: player.wear?.[r.slot] === i ? '' : i }; sfx('gem'); save(); draw(); },
   climb: () => go('tower'), leave: () => { save(); go('home'); },
   fuel: () => { save(); const words = towerWords(player, T.FUEL_WORDS); begin(words, 'fuel', { tricky: words.filter(x => T.isTricky(x.w, player.progress[E.id(x.w)])).map(x => E.id(x.w)) }); },
   fight: () => { const n = tower(player).cleared, h = T.bossHearts(n), words = towerWords(player, h + 2, true); begin(words, 'boss', { boss: n, hearts: h, max: h, shield: T.SHIELDS, tricky: words.filter(x => T.isTricky(x.w, player.progress[E.id(x.w)])).map(x => E.id(x.w)) }); },

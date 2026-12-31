@@ -1,4 +1,5 @@
 // Original dragon art, drawn as SVG. A dragon grows with the number of words spelled right.
+import { palette, dress } from './wardrobe.js';
 export const KINDS = [ // id, name, body, shade, belly, wing
   ['cinder', 'Cinderback', '#b3202e', '#7c1024', '#ffcf7a', '#e8452f'], ['frost', 'Frostcrest', '#a9d8ee', '#6aa6cc', '#f4fbff', '#e3f4fc'],
   ['reef', 'Reefglider', '#0f8f94', '#075d6b', '#a8f0d8', '#2cc4b4'], ['thorn', 'Thornhide', '#4d8a35', '#2c5a26', '#e2e890', '#8abf3f'],
@@ -6,15 +7,15 @@ export const KINDS = [ // id, name, body, shade, belly, wing
 export const STAGES = [[0, 'Egg'], [5, 'Hatchling'], [20, 'Young dragon'], [50, 'Full-grown dragon'], [100, 'Dragon legend']];
 export const stageOf = n => STAGES.filter(s => n >= s[0]).length - 1;
 
-export function dragon(kind, stage, fire = false) {
-  const [, , c, d, b, w] = KINDS.find(k => k[0] === kind) || KINDS[0], ln = '#2b0d16';
+export function dragon(kind, stage, fire = false, wear) {
+  const [, , c, d, b, w] = palette(KINDS.find(k => k[0] === kind) || KINDS[0], wear), ln = '#2b0d16';
   if (stage === 0) {
     const scale = (x, y) => `<path d="M${x - 19} ${y}q19 -10 38 0q-2 22 -19 30q-17 -8 -19 -30Z" fill="${(x + y) % 4 ? w : b}" opacity=".75"/>`;
     return `<svg class="dragon" viewBox="0 0 400 300" aria-hidden="true"><ellipse cx="200" cy="278" rx="120" ry="16" fill="${ln}" opacity=".35"/>
     <path d="M200 38C252 38 284 122 284 180C284 240 248 276 200 276S116 240 116 180C116 122 148 38 200 38Z" fill="${c}"/>
     ${[[200, 72], [176, 106], [224, 106], [152, 142], [200, 142], [248, 142], [174, 180], [226, 180], [152, 216], [200, 216], [248, 216]].map(p => scale(...p)).join('')}
     <path d="M200 38C252 38 284 122 284 180C284 240 248 276 200 276C262 236 256 100 200 38Z" fill="${d}" opacity=".5"/>
-    <path d="M96 266q30 -26 62 -4q42 -20 84 0q34 -22 62 4q-14 24 -104 24t-104 -24Z" fill="#6b3a24"/><path d="M110 270l70 10M290 268l-80 14M150 266l60 12" stroke="#a8683c" stroke-width="5" stroke-linecap="round"/></svg>`;
+    <path d="M96 266q30 -26 62 -4q42 -20 84 0q34 -22 62 4q-14 24 -104 24t-104 -24Z" fill="#6b3a24"/><path d="M110 270l70 10M290 268l-80 14M150 266l60 12" stroke="#a8683c" stroke-width="5" stroke-linecap="round"/>${dress(wear, { hat: [200, 63, 1.3, 0], face: [198, 128, 1.9, 0], neck: [200, 212, 1.7, 0] })}</svg>`;
   }
   const size = [0, .66, .84, 1, 1][stage], head = [0, 1.4, 1.18, 1, 1][stage], wing = [0, .5, .82, 1, 1.08][stage];
   const membrane = 'M208 164C200 112 184 70 156 30C112 24 58 34 8 64C42 72 58 92 54 120C82 108 98 122 102 150C130 138 158 146 178 184Z';
@@ -37,5 +38,5 @@ export function dragon(kind, stage, fire = false) {
   <path d="M260 66C268 40 300 34 322 46L362 62C374 68 374 82 364 86L328 94C314 104 284 110 270 100C256 92 254 78 260 66Z" fill="${c}"/>
   <path d="M302 46C284 36 268 22 260 -4C288 6 314 22 322 46Z" fill="#fff1dc"/><path d="M264 84L228 92L262 100L246 118L284 106Z" fill="${w}"/>
   <path d="M328 88l5 11l5 -13ZM344 85l4 10l5 -12Z" fill="#fff1dc"/><path d="M302 58Q318 50 330 64Q316 74 302 58Z" fill="#ffe27a"/><path d="M317 56L319 68" stroke="${ln}" stroke-width="5" stroke-linecap="round"/><path d="M298 54L330 59" stroke="${d}" stroke-width="6" stroke-linecap="round"/><circle cx="359" cy="70" r="3" fill="${ln}"/>
-  ${stage === 4 ? '<path d="M276 42L270 16L286 28L296 8L306 28L322 18L320 44Z" fill="#ffd34d" stroke="#2b0d16" stroke-width="3"/>' : ''}</g></g></svg>`;
+  ${dress(wear, { neck: [290, 116, .8, 14], face: [312, 62, .84, 7], hat: [294, 45, .92, 7] })}${stage === 4 && !wear?.hat ? '<path d="M276 42L270 16L286 28L296 8L306 28L322 18L320 44Z" fill="#ffd34d" stroke="#2b0d16" stroke-width="3"/>' : ''}</g></g></svg>`;
 }

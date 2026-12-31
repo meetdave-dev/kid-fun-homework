@@ -2,6 +2,7 @@
 import { W, FH, STAGE, row, PLACES } from './tower.js';
 import { drawDive, canopy } from './dive-art.js';
 import { KINDS, dragon } from './dragon.js';
+import { palette, dress } from './wardrobe.js';
 const ink = '#2b0d16';
 export const THEMES = [['#ffc56e', '#f4683f', '#c43a35', '#7a1b2c', '#ff9d55'], ['#dff4ff', '#7fc4ea', '#5a9cc9', '#2f5f8f', '#ffffff'], ['#9ff0d8', '#149a9e', '#0f7580', '#0b4c5c', '#ffd98a'], ['#aab6e8', '#4a5ba6', '#34427f', '#232c5c', '#ffe14d'], ['#5b2a63', '#25102f', '#8c3f78', '#4d1f55', '#ffd34d']]; // sky top, sky low, far wall, stone, edge
 export const placeOf = f => Math.floor(Math.max(0, f - 1) / STAGE) % PLACES.length;
@@ -18,12 +19,12 @@ export const boss = (n, hurt) => `<svg class="boss ${hurt ? 'hurt' : ''}" viewBo
 
 
 // A dragon in flight, wings up or down. Pass one color for a silhouette.
-export function flyer(kind, down, flat) {
-  const [, , c, d, b, w] = KINDS.find(k => k[0] === kind) || KINDS[0], q = x => flat || x;
+export function flyer(kind, down, flat, wear) {
+  const [, , c, d, b, w] = palette(KINDS.find(k => k[0] === kind) || KINDS[0], wear), q = x => flat || x;
   const wing = down ? 'M196 98Q176 158 118 190Q150 172 162 166Q182 184 214 178Q212 158 214 150Q234 158 254 146Q240 122 242 98Z' : 'M190 92Q170 30 92 4Q140 24 146 44Q172 34 188 46Q196 28 226 20Q222 40 232 48Q246 36 268 34Q246 62 244 92Z';
   return `<svg viewBox="0 0 400 200"><path d="${wing}" transform="translate(26 ${down ? 2 : -4})" fill="${q(d)}"/><path d="M10 92L44 70L40 88Q96 108 152 92Q210 74 268 82Q300 78 318 60L322 40L336 54L352 54Q376 58 386 72Q382 82 362 82L344 86Q326 108 290 116Q240 136 176 122Q100 124 42 100L30 116Z" fill="${q(c)}"/>
   <path d="M344 86Q326 108 290 116Q240 136 176 122Q240 116 280 100Q312 92 326 78Z" fill="${q(b)}"/><path d="M322 44Q302 34 292 14Q318 24 338 50Z" fill="${q('#fff1dc')}"/><path d="M210 124l-20 22l26 -8l4 -14ZM262 118l-14 24l24 -12Z" fill="${q(d)}"/><path d="M120 97l12 -16l8 15ZM156 90l12 -17l8 14ZM276 80l8 -17l10 12Z" fill="${q(w)}"/>
-  <path d="${wing}" fill="${q(w)}"/>${flat ? '' : `<path d="${down ? 'M212 100Q196 150 118 190M218 100L214 178M228 100L254 146' : 'M212 90Q176 36 92 4M218 90L226 20M228 90L268 34'}" stroke="${c}" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M346 62l16 3l-10 8Z" fill="#ffe27a"/><circle cx="356" cy="67" r="2.5" fill="${ink}"/>`}</svg>`;
+  <path d="${wing}" fill="${q(w)}"/>${flat ? '' : `<path d="${down ? 'M212 100Q196 150 118 190M218 100L214 178M228 100L254 146' : 'M212 90Q176 36 92 4M218 90L226 20M228 90L268 34'}" stroke="${c}" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M346 62l16 3l-10 8Z" fill="#ffe27a"/><circle cx="356" cy="67" r="2.5" fill="${ink}"/>`}${dress(wear, { neck: [308, 92, .62, -22], face: [352, 66, .62, 6], hat: [338, 53, .72, 8] })}</svg>`;
 }
 const at = (svg, x, y, w, h, flip) => `<g transform="translate(${flip ? x + w : x} ${y}) scale(${flip ? -1 : 1} 1)">${svg.replace('<svg ', `<svg width="${w}" height="${h}" `)}</g>`;
 const egg = (x, y, r, c, d) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.3}" fill="${c}"/><path d="M${x} ${y - r * 1.3}A${r} ${r * 1.3} 0 0 1 ${x} ${y + r * 1.3}Q${x + r * .7} ${y} ${x} ${y - r * 1.3}Z" fill="${d}"/><circle cx="${x - r * .35}" cy="${y - r * .3}" r="${r * .2}" fill="${d}"/>`;
@@ -47,9 +48,9 @@ const DUST = [['#ffe14d', 26], ['#ffffff', -34], ['#dffcf0', 40], ['#c9d4f7', -2
 const FRIENDS = ['thorn', 'frost', 'reef', 'storm', 'dusk'];
 
 // Runs the game in a canvas. Returns the controls and stop().
-export function play(canvas, tower, { art, kind, egg, flame, onEvents, onFrame }) {
+export function play(canvas, tower, { art, kind, wear, egg, flame, onEvents, onFrame }) {
   const g = canvas.getContext('2d'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const sit = paint(art, 480, 300), up = egg ? sit : paint(flyer(kind), 480, 240), down = egg ? sit : paint(flyer(kind, true), 480, 240);
+  const sit = paint(art, 480, 300), up = egg ? sit : paint(flyer(kind, false, '', wear), 480, 240), down = egg ? sit : paint(flyer(kind, true, '', wear), 480, 240);
   const friends = FRIENDS.filter(f => f !== kind), pals = {}, pal = (k, d) => pals[k + d] ||= paint(flyer(k, d), 300, 150);
   const input = { left: false, right: false, hold: false, press: false, fire: false, touch: matchMedia('(pointer:coarse)').matches }, bits = [];
   let cx = tower.x, cy = tower.y, last = 0, left = 0, raf, paused = false, wing = 0, width = 0, height = 0, k = 1, now = 0, view = null;
@@ -70,7 +71,7 @@ export function play(canvas, tower, { art, kind, egg, flame, onEvents, onFrame }
     return !tower.flap && tower.vy < 60 && taught.glide < 5 ? `Hold ${key} to float!` : '';
   }
   const first = tower.s.camp; let openAt = 0;
-  const [, , , dark, , wingColor] = KINDS.find(q => q[0] === kind) || KINDS[0];
+  const [, , , dark, , wingColor] = palette(KINDS.find(q => q[0] === kind) || KINDS[0], wear);
   function draw() {
     const z = placeOf(Math.max(1, tower.dive ? tower.map.start + 1 : tower.floor)), [a, b, far, stone, edge] = THEMES[z]; view = view === null ? mid() : view;
     const X = x => width / 2 + (x - view) * k, Y = y => height * (tower.dive ? .36 : .68) - (y - cy) * k;
