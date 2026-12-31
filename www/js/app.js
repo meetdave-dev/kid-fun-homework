@@ -150,7 +150,7 @@ const screens = {
   },
   bossintro() {
     const n = tower(player).cleared, h = T.bossHearts(n);
-    return `<section class="stage"><div class="wrap">${boss(n)}<h1>${bossName(player)}</h1><p>This boss guards floor ${(n + 1) * T.STAGE}. It has ${h} hearts, and you have 3 shields.</p><p>Spell a word right to breathe fire. Tricky words hit twice as hard. A miss costs a shield.</p>
+    return `<section class="stage"><div class="wrap">${boss(n)}<h1>${bossName(player)}</h1><p>This boss guards floor ${(n + 1) * T.STAGE}. It has ${h} hearts, and you have ${T.SHIELDS} shields.</p><p>Spell a word right to breathe fire. Tricky words hit twice as hard. A miss costs a shield, but fixing the word still lands a hit.</p>
       <div class="row"><button class="go" data-act="fight">Fight</button><button data-act="home">Not yet</button></div></div></section>`;
   },
   bossend() {
@@ -164,7 +164,7 @@ const screens = {
     const shown = r.miss ? E.compare(x.w, r.miss).map(l => `<span class="${l.ok ? '' : 'miss'}">${esc(l.ch === ' ' ? '\u00a0' : l.ch)}</span>`).join('') : tray();
     const key = c => `<button type="button" data-key="${esc(c)}" aria-label="${c === "'" ? 'apostrophe' : c === '-' ? 'hyphen' : c}">${esc(c)}</button>`;
     return `<section class="stage"><div class="wrap"><div class="row between" style="width:100%"><button data-act="quit">Stop</button><span>${r.mode === 'boss' ? T.BOSSES[r.boss % 5] : `${r.i + 1} of ${r.words.length}`}</span></div>
-      ${r.mode === 'boss' ? `<div class="fight"><div>${pic(player, r.ok && !r.failed)}${meter(r.shield, 3, 'Your shields')}</div><div>${boss(r.boss, r.ok && !r.failed)}${meter(Math.max(0, r.hearts), r.max, 'Boss hearts')}</div></div>` : pic(player, r.ok)}${r.mode === 'fuel' ? `<div class="fuel"><i style="width:${100 * tower(player).energy / T.MAX_ENERGY}%"></i></div>` : ''}<div class="row" style="justify-content:center"><button class="go" data-act="say">Hear word</button><button data-act="slow">Slowly</button>${s ? '<button data-act="sentence">Sentence</button>' : ''}</div>
+      ${r.mode === 'boss' ? `<div class="fight"><div>${pic(player, r.ok)}${meter(r.shield, T.SHIELDS, 'Your shields')}</div><div>${boss(r.boss, r.ok)}${meter(Math.max(0, r.hearts), r.max, 'Boss hearts')}</div></div>` : pic(player, r.ok)}${r.mode === 'fuel' ? `<div class="fuel"><i style="width:${100 * tower(player).energy / T.MAX_ENERGY}%"></i></div>` : ''}<div class="row" style="justify-content:center"><button class="go" data-act="say">Hear word</button><button data-act="slow">Slowly</button>${s ? '<button data-act="sentence">Sentence</button>' : ''}</div>
       ${s ? `<p>${esc(s)}</p>` : ''}${speech.available || recorded(x) ? '' : '<p>This browser has no voice. Ask someone to read the words aloud.</p>'}
       <div class="tray" id="tray">${shown}</div>
       <p role="status" class="${r.ok ? 'cheer' : ''}">${r.miss ? `You wrote <strong>${esc(r.miss)}</strong>. Study the underlined letters.` : esc(r.msg)}</p>
@@ -223,9 +223,9 @@ function runTower() {
       for (const e of list) {
         if (view !== 'tower') return;
         sfx(e);
-        if (e === 'camp') toast(`Camp reached. You can't fall below floor ${s.camp}.`);
+        if (e === 'camp') toast(`Camp reached! +${T.CAMP_BONUS} energy. You can't fall below floor ${s.camp}.`);
         if (e === 'boss') { save(); return go('bossintro'); }
-        if (e === 'empty') { save(); game.pause(true); at('over').hidden = false; at('over').innerHTML = `<h2>Out of energy</h2><p>Spell 5 words to climb higher.</p><button class="go" data-act="fuel">Get energy</button>`; at('over').querySelector('button').focus(); }
+        if (e === 'empty') { save(); game.pause(true); at('over').hidden = false; at('over').innerHTML = `<h2>Out of energy</h2><p>Spell ${T.FUEL_WORDS} words to climb higher.</p><button class="go" data-act="fuel">Get energy</button>`; at('over').querySelector('button').focus(); }
         if (e === 'gem' || e === 'camp') save();
       }
     } });
@@ -278,8 +278,9 @@ function press(k) {
     if (r.mode === 'test') { mark(right); return next(); }
     if (!r.failed) { mark(right); r.streak = right ? r.streak + 1 : 0; }
     if (right) {
-      r.ok = true; if (r.failed && r.mode === 'fuel') { T.addEnergy(tower(player), 3); save(); r.gain = ' +3 energy.'; }
-      r.msg = (r.failed ? 'You got it! Way to stick with it. This word comes back tomorrow.' : cheer(r)) + (r.failed && r.mode === 'boss' ? '' : r.gain);
+      r.ok = true; if (r.failed && r.mode === 'fuel') { T.addEnergy(tower(player), T.FIXED); save(); r.gain = ` +${T.FIXED} energy.`; }
+      if (r.failed && r.mode === 'boss') { r.hearts--; r.gain = ' Your fire still hits!'; }
+      r.msg = (r.failed ? 'You got it! Way to stick with it. This word comes back tomorrow.' : cheer(r)) + r.gain;
     }
     else { r.failed = true; r.miss = r.typed; }
     draw(true);
@@ -310,8 +311,8 @@ const acts = {
     if (player) keep(); go(player ? 'home' : 'newme');
   }, den: () => go('den'), kind: i => { if (!player.dname || KINDS.some(k => k[1] === player.dname)) player.dname = ''; player.dragon = i; save(); draw(); }, manage: () => go('manage'), quit: () => go(round.mode === 'fuel' ? 'tower' : round.mode === 'boss' || !round.results.length ? 'home' : 'done'),
   climb: () => go('tower'), leave: () => { save(); go('home'); },
-  fuel: () => { save(); const words = towerWords(player, 5); begin(words, 'fuel', { tricky: words.filter(x => T.isTricky(x.w, player.progress[E.id(x.w)])).map(x => E.id(x.w)) }); },
-  fight: () => { const n = tower(player).cleared, h = T.bossHearts(n), words = towerWords(player, h + 2, true); begin(words, 'boss', { boss: n, hearts: h, max: h, shield: 3, tricky: words.filter(x => T.isTricky(x.w, player.progress[E.id(x.w)])).map(x => E.id(x.w)) }); },
+  fuel: () => { save(); const words = towerWords(player, T.FUEL_WORDS); begin(words, 'fuel', { tricky: words.filter(x => T.isTricky(x.w, player.progress[E.id(x.w)])).map(x => E.id(x.w)) }); },
+  fight: () => { const n = tower(player).cleared, h = T.bossHearts(n), words = towerWords(player, h + 2, true); begin(words, 'boss', { boss: n, hearts: h, max: h, shield: T.SHIELDS, tricky: words.filter(x => T.isTricky(x.w, player.progress[E.id(x.w)])).map(x => E.id(x.w)) }); },
   flame: i => { const s = tower(player), n = +i; if (!s.flames.includes(n)) { if (s.gems < T.FLAMES[n][2]) return; s.gems -= T.FLAMES[n][2]; s.flames.push(n); sfx('gem'); } s.flame = n; save(); draw(); },
   pick: i => { climb = null; player = data.players.find(p => p.id === i); go('home'); },
   review: () => { const t = E.dayKey(); begin(E.pickRound(E.dueWords(known(player), player.progress, t), player.progress, t), 'practice'); },

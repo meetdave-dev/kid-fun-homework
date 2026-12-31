@@ -1,12 +1,12 @@
 // Dragon Tower rules and physics. No drawing or storage here. y points up; one floor is FH high.
-export const W = 480, FH = 110, STAGE = 10, CAMP = 5, MAX_ENERGY = 40;
+export const W = 480, FH = 110, STAGE = 10, CAMP = 5, MAX_ENERGY = 60, SHIELDS = 5, FUEL_WORDS = 3, FIXED = 8, CAMP_BONUS = 10;
 export const FLAMES = [['Sea fire', '#35d6c0', 0], ['Gold fire', '#ffc21a', 15], ['Rose fire', '#ff4f9a', 30], ['Ice fire', '#6fc8ff', 50], ['Shadow fire', '#7a3fd0', 80]]; // name, color, gems
 export const PLACES = ['Ember Gate', 'Frost Halls', 'Sunken Stair', 'Storm Spire', 'Star Crown'];
 export const BOSSES = ['Old Cinderjaw', 'Grimfrost', 'Inkmaw', 'Thunderhead', 'The Nightwarden'];
-export const newTower = () => ({ camp: 0, best: 0, energy: 20, gems: 0, cleared: 0, got: [], flame: 0, flames: [0] });
-export const bossHearts = cleared => Math.min(8 + cleared, 12);
+export const newTower = () => ({ camp: 0, best: 0, energy: 30, gems: 0, cleared: 0, got: [], flame: 0, flames: [0] });
+export const bossHearts = cleared => Math.min(4 + cleared, 8);
 export const isTricky = (word, entry) => word.length >= 10 || (entry?.wrong || 0) > 0;
-export const fuelFor = (right, tricky) => right ? (tricky ? 9 : 6) : 0;
+export const fuelFor = (right, tricky) => right ? (tricky ? 16 : 12) : 0;
 export const addEnergy = (s, n) => { s.energy = Math.min(MAX_ENERGY, s.energy + n); };
 
 function rng(seed) { let a = seed * 2654435761 >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -17,7 +17,7 @@ export function platform(f) { // the same tower every time, on every device
   if (f % CAMP === 0) p = { f, x: W / 2, w: W, type: 'camp', amp: 0, speed: 0, phase: 0, gem: false };
   else {
     const r = rng(f + 7), hard = Math.min(5, Math.floor((f - 1) / STAGE)), prev = platform(f - 1);
-    const w = Math.max(72, 132 - hard * 10 - r() * 26), edge = w / 2 + 14;
+    const w = Math.max(88, 156 - hard * 10 - r() * 26), edge = w / 2 + 14;
     let x;
     if (prev.type === 'camp') x = edge + r() * (W - 2 * edge);
     else { const d = 70 + r() * 95; x = prev.x + (r() < .5 ? -d : d); if (x < edge || x > W - edge) x = prev.x - (x - prev.x); x = Math.max(edge, Math.min(W - edge, x)); }
@@ -43,7 +43,7 @@ export class Tower {
     const p = platform(f);
     if (f > this.s.best) this.s.best = f;
     if (p.type === 'crumble' && !this.crumbled.has(f)) this.crumbled.set(f, this.time);
-    if (p.type === 'camp' && f > this.s.camp) { this.s.camp = f; out.push('camp'); }
+    if (p.type === 'camp' && f > this.s.camp) { this.s.camp = f; addEnergy(this.s, CAMP_BONUS); out.push('camp'); }
     if (p.type === 'spring') { this.vy = 880; this.on = null; out.push('spring'); } else out.push('land');
     if (f === this.lock) out.push('boss');
   }
@@ -60,9 +60,9 @@ export class Tower {
     this.want = input.press ? .13 : Math.max(0, this.want - dt);
     if (this.want > 0) {
       const ground = this.on !== null || (this.air < .1 && this.vy <= 0);
-      if ((ground || this.flap) && s.energy >= 1) {
+      if (ground ? s.energy >= 1 : this.flap) {
         this.vy = ground ? 630 : 500; if (!ground) this.flap = false;
-        this.on = null; this.air = 1; this.want = 0; s.energy -= 1; out.push(ground ? 'jump' : 'flap');
+        this.on = null; this.air = 1; this.want = 0; if (ground) s.energy -= 1; out.push(ground ? 'jump' : 'flap'); // flaps are free
       }
     }
     if (this.on !== null && s.energy < 1 && this.told !== 'empty') { this.told = 'empty'; out.push('empty'); }

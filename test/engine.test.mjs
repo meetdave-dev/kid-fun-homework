@@ -56,3 +56,6 @@ test('two devices merge without losing anything', () => {
   assert.deepEqual([m.player.tower.camp, m.player.tower.cleared, m.player.tower.energy, m.player.tower.gems], [10, 1, 30, 0]);
   assert.deepEqual(m.lists.map(l => l.title), ['new']);
 });
+test('the first boss can always be beaten by fixing misses, and three words buy a long climb', () => {
+  assert(T.bossHearts(0) < T.SHIELDS); assert(T.FIXED * T.FUEL_WORDS >= 20); assert(T.fuelFor(true, false) * T.FUEL_WORDS >= 36);
+});
