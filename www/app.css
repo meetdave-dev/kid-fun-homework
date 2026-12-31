@@ -41,3 +41,18 @@ table{width:100%;border-collapse:collapse}td{padding:10px 6px 10px 0;border-bott
 .stage .dragon{height:clamp(90px,20vh,300px)}@media(max-width:560px){.stage .dragon{height:12vh}.stage button{padding-inline:14px}.stage .row{gap:8px}}
 /* Short, wide screens such as Chromebooks: keep the whole round in view */
 @media(max-height:760px) and (min-width:700px){.stage .wrap{gap:8px;padding-block:8px}.stage .dragon{height:80px}.tray{min-height:60px;padding:8px}.tray span{height:44px;font-size:28px}.keys{gap:6px;padding:8px 8px 12px}.keys button{min-height:44px;padding-block:0}}
+/* Dragon Tower */
+button.big{font-size:22px;padding:16px 26px}
+.tower{position:fixed;inset:0;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}.tower canvas{position:absolute;inset:0;width:100%;height:100%}
+.hud{position:absolute;inset:0 0 auto;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px}.hud button{padding:10px 14px}.info{display:grid;gap:4px;justify-items:center;background:var(--dark);color:var(--ink);padding:8px 16px;border-radius:12px;flex:0 1 300px}
+.fuel{width:100%;max-width:300px;height:14px;border-radius:7px;background:#5f2433;border:2px solid var(--dark);overflow:hidden}.fuel i{display:block;height:100%;background:var(--yel)}
+#toast{position:absolute;top:104px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);background:var(--dark);color:var(--ink);padding:10px 16px;border-radius:12px;text-align:center;pointer-events:none}#toast:empty{display:none}
+.pads{position:absolute;inset:auto 0 0;display:none;gap:12px;padding:16px 16px max(16px,env(safe-area-inset-bottom))}.pads button{width:92px;height:84px;font-size:28px;touch-action:none}.pads button:last-child{margin-left:auto;width:130px;font-size:22px}@media(any-pointer:coarse){.pads{display:flex}}@media(max-width:420px){.pads button{width:74px}.pads button:last-child{width:104px}}
+.over{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#2b0d16cc;color:var(--ink);text-align:center;padding:20px}.over[hidden]{display:none}
+.boss{display:block;height:clamp(120px,34vh,320px);margin:auto}.fight{display:flex;justify-content:center;align-items:end;gap:clamp(16px,6vw,80px);width:100%}.fight>div{display:grid;gap:8px;justify-items:center}.fight .boss{height:clamp(96px,21vh,280px)}.stage .fight .dragon{height:clamp(74px,16vh,220px)}
+.meter{display:flex;gap:4px}.meter i{width:clamp(12px,2.4vw,20px);height:16px;border-radius:4px 4px 10px 10px;border:2px solid var(--dark);background:#fff3}.meter .on{background:#c01048}.fight>div:first-child .on{background:var(--yel)}
+@media(max-height:760px) and (min-width:700px){.fight .boss{height:104px}.stage .fight .dragon{height:84px}}
+@media(max-width:560px){.fight .boss{height:92px}.stage .fight .dragon{height:66px}.fight{gap:20px}.fight>div{max-width:50%}}
+@media(prefers-reduced-motion:no-preference){.boss.hurt g{animation:h .5s}@keyframes h{25%{transform:translateX(12px)}60%{transform:translateX(-9px)}}}
+@media(max-width:560px){.meter{gap:2px}.meter i{width:10px;height:13px}}
+@media(max-width:560px) and (max-height:760px){.keys{gap:5px;padding:8px}.keys button{min-height:44px}.stage .wrap{gap:8px;padding-block:8px}.tray{min-height:60px;padding:8px}.tray span{height:44px}.fight .boss{height:76px}.stage .fight .dragon{height:56px}}

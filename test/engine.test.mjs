@@ -19,3 +19,29 @@ test('every bank word and sentence has a recording', () => {
   for (const [w] of bank.levels.flatMap(x => x.lists.flatMap(l => l.words))) for (const end of ['', '-s'])
     assert(fs.statSync(new URL(`../www/audio/${w.toLowerCase()}${end}.mp3`, import.meta.url)).size > 2000, w + end);
 });
+import * as T from '../www/js/tower.js';
+// A simple robot climbs the real physics. Every floor must be possible, and one tank must last a fair while.
+test('a robot can climb 60 floors, and bosses block the way', () => {
+  const s = T.newTower(); let t = new T.Tower(s), used = 0, stuck = 0, last = 0;
+  while (s.best < 60) {
+    assert(stuck++ < 120 * 60 * 20, `stuck near floor ${s.best}`);
+    if (s.energy < 1) { s.energy = 40; }
+    const on = t.on, aim = (last = on ?? last) + 1, goal = T.platform(on === null && t.vy < 0 && t.y < aim * T.FH - 50 && !t.flap ? Math.max(0, Math.floor(t.y / T.FH)) : aim), here = on !== null && T.platform(on), gx = goal.type === 'camp' ? t.x : t.px(goal);
+    const dx = gx - t.x, reach = goal.w / 2 + 75, i = { left: dx < -6, right: dx > 6, hold: true, press: false };
+    if (on !== null) {
+      if (Math.abs(dx) < reach || here.type === 'crumble') i.press = true;
+      else { const e = here.w / 2 - 8, off = t.x - t.px(here); if ((dx > 0 && off > e) || (dx < 0 && off < -e)) { i.left = i.right = false; if (goal.type !== 'moving' || Math.abs(dx) < reach + 45) i.press = true; } }
+    } else if (t.vy < 60 && t.flap && t.y < goal.f * T.FH + 20) i.press = true;
+    const was = s.energy, ev = t.step(1 / 120, i); if (s.energy < was) used++;
+    assert(t.y <= t.lock * T.FH + 96);
+    if (ev.includes('spring')) last = Math.round(t.y / T.FH);
+    if (ev.includes('boss')) { assert.equal(t.on, t.lock); s.cleared++; }
+  }
+  console.log(`# robot: ${used} energy for 60 floors, ${s.gems} gems`);
+  assert(used < 60 * 5);
+});
+test('the tower remembers camps and tricky words earn more', () => {
+  const t = new T.Tower({ ...T.newTower(), camp: 15, cleared: 1 }); assert.equal(t.y, 15 * T.FH);
+  assert(T.fuelFor(true, T.isTricky('cat', { wrong: 1 })) > T.fuelFor(true, T.isTricky('cat')));
+  const s = T.newTower(); T.addEnergy(s, 99); assert.equal(s.energy, T.MAX_ENERGY);
+});

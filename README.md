@@ -4,6 +4,7 @@ Spelling practice for iPad. Plain HTML, CSS and JavaScript with no build step.
 - `npm start` serves it at localhost:8080, `npm test` checks the logic and word lists.
 - `www/js/engine.js`: spelling and scheduling logic. `www/words.json`: word lists.
 - `www/js/dragon.js`: dragon art and growth stages.
+- `www/js/tower.js`: Dragon Tower rules and physics. `www/js/tower-art.js`: how it is drawn, and the bosses.
 - `www/js/platform.js`: speech, storage, clipboard. The only device-specific code.
 
 ## Voice

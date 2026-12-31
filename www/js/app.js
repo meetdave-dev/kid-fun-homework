@@ -1,6 +1,8 @@
 import * as E from './engine.js';
 import { KINDS, STAGES, stageOf, dragon } from './dragon.js';
-import { store, gate, speech, copy } from './platform.js';
+import * as T from './tower.js';
+import { boss, play, placeOf } from './tower-art.js';
+import { store, gate, speech, sfx, copy } from './platform.js';
 
 const app = document.getElementById('app');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -22,7 +24,17 @@ function known(p) { // every word this player could review, once each
 const spelled = p => Object.values(p.progress).filter(x => x.right > 0).length;
 const kind = p => p.dragon || KINDS[Math.max(0, data.players.indexOf(p)) * 2 % KINDS.length][0];
 const kindOptions = sel => KINDS.map(k => `<option value="${k[0]}" ${k[0] === sel ? 'selected' : ''}>${k[1]}</option>`).join('');
-const pic = (p, fire) => dragon(kind(p), stageOf(spelled(p)), fire);
+const pic = (p, fire) => dragon(kind(p), stageOf(spelled(p)), fire && T.FLAMES[tower(p).flame][1]);
+const tower = p => p.tower ||= T.newTower();
+let climb = null, game = null; // the climb in progress, and the running canvas
+const bossName = p => T.BOSSES[tower(p).cleared % T.BOSSES.length];
+const meter = (n, max, label) => `<div class="meter" role="img" aria-label="${label}: ${n} of ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>`;
+function towerWords(p, n, fight) { // due words, then school words, then new ones. Bosses go for missed words first.
+  const today = E.dayKey(), mine = [...schoolLists(p).flatMap(l => l.words), ...level(p).lists.flatMap(l => l.words.map(([w, s]) => ({ w, s })))], own = new Set(schoolLists(p).flatMap(l => l.words.map(x => E.id(x.w))));
+  const pool = new Map(); for (const x of [...mine, ...E.dueWords(known(p), p.progress, today)]) if (!pool.has(E.id(x.w))) pool.set(E.id(x.w), x);
+  const rank = x => { const e = p.progress[E.id(x.w)]; if (fight && e?.wrong && e.box < E.MASTERED) return -1; return !e ? (own.has(E.id(x.w)) ? 1 : 2) : e.due <= today ? 0 : 3 + e.box; };
+  return E.shuffle(E.shuffle([...pool.values()]).sort((a, b) => rank(a) - rank(b)).slice(0, n));
+}
 const dname = p => p.dname || KINDS.find(k => k[0] === kind(p))[1];
 const peaks = '<svg class="peaks" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true"><path d="M0 130L130 60L230 120L400 20L450 34L500 18L690 140L850 70L980 130L1110 50L1200 100V220H0Z" fill="#c43a35"/><path d="M400 20L450 34L500 18L560 58L510 78L470 56L440 96L410 60L350 50Z" fill="#ffd98a"/><path d="M0 190L180 120L330 186L560 110L760 190L960 120L1200 186V220H0Z" fill="#7a1b2c"/></svg>';
 const blocks = w => `<div class="blocks" aria-hidden="true">${[...w].map(c => `<span>${c}</span>`).join('')}</div>`;
@@ -48,8 +60,9 @@ const screens = {
     const name = k => new Date(...k.split('-').map((v, i) => v - (i === 1))).toLocaleDateString('en-US', { weekday: 'long' });
     return `<section class="hero scene">${peaks}<div class="wrap duo"><div class="stack"><h1>Hi, ${esc(p.name)}</h1>
       <p><strong>${esc(dname(p))}</strong>, ${STAGES[st][1].toLowerCase()}. ${up ? `Spell ${up[0] - n} more ${up[0] - n === 1 ? 'word' : 'words'} right to ${st ? 'grow' : 'hatch the egg'}.` : `${n} words spelled.`}</p>
+      <div><button class="go big" data-act="climb">${tower(p).best ? `Climb Dragon Tower: floor ${tower(p).camp}` : 'Climb Dragon Tower'}</button></div>
       <p>${due ? `${due} ${due === 1 ? 'word is' : 'words are'} ready to review.` : 'Nothing to review right now. Pick a list below.'}</p>
-      <div class="row">${due ? '<button class="go" data-act="review">Review words</button>' : ''}<button data-act="den">Dragon den</button><button data-act="who">Switch speller</button></div>
+      <div class="row">${due ? '<button data-act="review">Review words</button>' : ''}<button data-act="den">Dragon den</button><button data-act="who">Switch speller</button></div>
       <div class="week">${week.map(k => `<span class="${p.days.includes(k) ? 'on' : ''}" role="img" aria-label="${name(k)}: ${p.days.includes(k) ? 'practiced' : 'no practice'}">${name(k)[0]}</span>`).join('')}</div></div>${pic(p)}</div></section>
       <div class="wrap stack"><h2>Word lists</h2><div class="grid">${allLists(p).map(l => { const m = E.mastered(l.words, p.progress); return `<article class="card"><h3>${esc(l.title)}</h3><p class="hint">${esc(l.tip || 'School list')}</p>
       <div class="bar"><i style="width:${100 * m / l.words.length}%"></i></div><p class="hint">${m} of ${l.words.length} mastered</p>
@@ -60,14 +73,33 @@ const screens = {
     const p = player, n = spelled(p), st = stageOf(n);
     return `<section class="hero scene">${peaks}<div class="wrap duo"><div class="stack"><h1>Dragon den</h1><p>Your dragon grows each time you spell a new word right. You have ${n} so far.</p><label>Dragon name<input id="dname" data-dname="${p.id}" maxlength="20" value="${esc(dname(p))}"></label><div><button class="go" data-act="home">Done</button></div></div>${pic(p)}</div></section>
       <div class="wrap stack"><h2>Choose your dragon</h2><div class="grid small">${KINDS.map(k => `<button class="pick" data-act="kind" data-id="${k[0]}" aria-pressed="${k[0] === kind(p)}">${dragon(k[0], Math.max(st, 3))}${k[1]}</button>`).join('')}</div>
+      <h2>Fire</h2><p>You have ${tower(p).gems} gems from Dragon Tower.</p><div class="grid small">${T.FLAMES.map(([t, c, cost], i) => { const has = tower(p).flames.includes(i); return `<button class="pick" data-act="flame" data-id="${i}" aria-pressed="${tower(p).flame === i}" ${has || tower(p).gems >= cost ? '' : 'disabled'}><svg viewBox="0 0 100 60" aria-hidden="true"><path d="M4 30Q40 -8 96 6Q76 24 94 52Q40 62 4 30Z" fill="#fff1dc"/><path d="M8 30Q40 8 76 16Q64 28 74 44Q40 50 8 30Z" fill="${c}"/></svg>${t}<br>${has ? (tower(p).flame === i ? 'In use' : 'Yours') : `${cost} gems`}</button>`; }).join('')}</div>
       <h2>How it grows</h2><div class="grid small">${STAGES.map(([need, t], i) => `<div class="card grow ${i > st ? 'later' : ''}">${dragon(kind(p), i)}<h3>${t}</h3><p class="hint">${i === st ? 'Now' : i < st ? 'Reached' : `${need} words`}</p></div>`).join('')}</div></div>`;
+  },
+  tower() {
+    return `<section class="tower"><canvas id="sky" role="img" aria-label="Dragon Tower game"></canvas>
+      <div class="hud"><button data-act="leave">Leave</button><div class="info"><strong id="floor"></strong><div class="fuel"><i id="fuel"></i></div><span id="gems"></span></div><button data-act="fuel">Get energy</button></div>
+      <p id="toast" role="status"></p>
+      <div class="pads"><button data-pad="left" aria-label="Left">◀</button><button data-pad="right" aria-label="Right">▶</button><button data-pad="jump" class="go">Jump</button></div>
+      <div class="over" id="over" hidden></div></section>`;
+  },
+  bossintro() {
+    const n = tower(player).cleared, h = T.bossHearts(n);
+    return `<section class="stage"><div class="wrap">${boss(n)}<h1>${bossName(player)}</h1><p>This boss guards floor ${(n + 1) * T.STAGE}. It has ${h} hearts, and you have 3 shields.</p><p>Spell a word right to breathe fire. Tricky words hit twice as hard. A miss costs a shield.</p>
+      <div class="row"><button class="go" data-act="fight">Fight</button><button data-act="home">Not yet</button></div></div></section>`;
+  },
+  bossend() {
+    const r = round, won = r.hearts <= 0, missed = r.results.filter(x => !x.right);
+    return `<section class="stage"><div class="wrap">${won ? pic(player, true) : boss(r.boss)}<h1>${won ? `You beat ${T.BOSSES[r.boss % 5]}!` : `${T.BOSSES[r.boss % 5]} won this time`}</h1>
+      <p>${won ? `You earned 10 gems and a full tank. Next up: ${T.PLACES[tower(player).cleared % 5]}.` : 'Your spot in the tower is safe. Look these over, then try again.'}</p>${missed.length ? `<p>${missed.map(x => `<strong>${esc(x.w)}</strong>`).join(', ')}</p>` : ''}
+      <div class="row">${won ? '<button class="go" data-act="climb">Keep climbing</button>' : '<button class="go" data-act="fight">Fight again</button>'}<button data-act="home">Take a break</button></div></div></section>`;
   },
   round() {
     const r = round, x = r.words[r.i], s = x.s && E.blank(x.s, x.w);
     const shown = r.miss ? E.compare(x.w, r.miss).map(l => `<span class="${l.ok ? '' : 'miss'}">${esc(l.ch === ' ' ? '\u00a0' : l.ch)}</span>`).join('') : tray();
     const key = c => `<button type="button" data-key="${esc(c)}" aria-label="${c === "'" ? 'apostrophe' : c === '-' ? 'hyphen' : c}">${esc(c)}</button>`;
-    return `<section class="stage"><div class="wrap"><div class="row between" style="width:100%"><button data-act="quit">Stop</button><span>${r.i + 1} of ${r.words.length}</span></div>
-      ${pic(player, r.ok)}<div class="row" style="justify-content:center"><button class="go" data-act="say">Hear word</button><button data-act="slow">Slowly</button>${s ? '<button data-act="sentence">Sentence</button>' : ''}</div>
+    return `<section class="stage"><div class="wrap"><div class="row between" style="width:100%"><button data-act="quit">Stop</button><span>${r.mode === 'boss' ? T.BOSSES[r.boss % 5] : `${r.i + 1} of ${r.words.length}`}</span></div>
+      ${r.mode === 'boss' ? `<div class="fight"><div>${pic(player, r.ok && !r.failed)}${meter(r.shield, 3, 'Your shields')}</div><div>${boss(r.boss, r.ok && !r.failed)}${meter(Math.max(0, r.hearts), r.max, 'Boss hearts')}</div></div>` : pic(player, r.ok)}${r.mode === 'fuel' ? `<div class="fuel"><i style="width:${100 * tower(player).energy / T.MAX_ENERGY}%"></i></div>` : ''}<div class="row" style="justify-content:center"><button class="go" data-act="say">Hear word</button><button data-act="slow">Slowly</button>${s ? '<button data-act="sentence">Sentence</button>' : ''}</div>
       ${s ? `<p>${esc(s)}</p>` : ''}${speech.available || recorded(x) ? '' : '<p>This browser has no voice. Ask someone to read the words aloud.</p>'}
       <div class="tray" id="tray">${shown}</div>
       <p role="status">${r.miss ? `You wrote <strong>${esc(r.miss)}</strong>. Study the underlined letters.` : esc(r.msg)}</p>
@@ -101,13 +133,34 @@ const screens = {
 };
 function tray() { return [...round.typed].map((c, i, a) => `<span class="${i === a.length - 1 ? 'new' : ''}">${esc(c === ' ' ? '\u00a0' : c)}</span>`).join('') + (round.ok ? '' : '<span class="cur"></span>'); }
 function draw(top) {
-  const y = scrollY; app.innerHTML = screens[view](); scrollTo(0, top ? 0 : y);
+  game?.stop(); game = null; const y = scrollY; app.innerHTML = screens[view](); scrollTo(0, top ? 0 : y);
+  if (view === 'tower') runTower();
 }
+function runTower() {
+  const s = tower(player), at = i => document.getElementById(i), toast = t => { at('toast').textContent = t; clearTimeout(toast.t); toast.t = setTimeout(() => { if (at('toast')) at('toast').textContent = ''; }, 2600); };
+  climb ||= new T.Tower(s); climb.told = '';
+  const stage = stageOf(spelled(player));
+  game = play(at('sky'), climb, { art: dragon(kind(player), stage), egg: stage === 0,
+    onFrame() { const f = Math.max(0, Math.floor(climb.y / T.FH + .01)); at('floor').textContent = `Floor ${f}`; at('fuel').style.width = `${100 * s.energy / T.MAX_ENERGY}%`; at('gems').textContent = `${s.gems} gems`; },
+    onEvents(list) {
+      for (const e of list) {
+        if (view !== 'tower') return;
+        sfx(e);
+        if (e === 'camp') toast(`Camp reached. You can't fall below floor ${s.camp}.`);
+        if (e === 'boss') { save(); return go('bossintro'); }
+        if (e === 'empty') { save(); game.pause(true); at('over').hidden = false; at('over').innerHTML = `<h2>Out of energy</h2><p>Spell 5 words to climb higher.</p><button class="go" data-act="fuel">Get energy</button>`; at('over').querySelector('button').focus(); }
+        if (e === 'gem' || e === 'camp') save();
+      }
+    } });
+  toast(climb.y < 1 ? 'Arrow keys to move, space to jump. Jump again in the air to flap, and hold to glide.' : T.PLACES[placeOf(climb.y / T.FH + 1)]);
+}
+const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'jump', w: 'jump', ' ': 'jump' };
+function pad(name, down) { if (!game || game.paused) return; if (name === 'jump') { if (down && !game.input.hold) game.input.press = true; game.input.hold = down; } else game.input[name] = down; }
 function go(v) { view = v; note = ''; arm = ''; if (v !== 'round') speech.stop(); draw(true); }
 
-function begin(words, mode) {
+function begin(words, mode, extra) {
   if (!words.length) return;
-  round = { stage: stageOf(spelled(player)), words, mode, i: 0, typed: '', msg: '', miss: '', ok: false, failed: false, results: [] };
+  round = { stage: stageOf(spelled(player)), words, mode, i: 0, typed: '', msg: '', miss: '', ok: false, failed: false, results: [], ...extra };
   go('round'); say();
   speech.prepare(words.flatMap(x => [recorded(x), recordedSentence(x)]).filter(Boolean));
 }
@@ -119,11 +172,19 @@ function mark(right) {
   round.results.push({ w: x.w, s: x.s, typed: round.typed, right });
   player.progress[k] = E.record(Object.hasOwn(player.progress, k) ? player.progress[k] : null, right, today);
   if (!player.days.includes(today)) player.days.push(today);
+  const tricky = round.tricky?.includes(k);
+  round.gain = '';
+  if (round.mode === 'fuel') { const g = T.fuelFor(right, tricky); T.addEnergy(tower(player), g); round.gain = right ? ` +${g} energy${tricky ? ' for a tricky word' : ''}.` : ''; }
+  if (round.mode === 'boss') { if (right) { round.hearts -= tricky ? 2 : 1; round.gain = tricky ? ' Double damage!' : ' Direct hit!'; sfx('hit'); } else { round.shield--; sfx('hurt'); } }
   save();
 }
 function next() {
   Object.assign(round, { i: round.i + 1, typed: '', msg: '', miss: '', ok: false, failed: false });
-  if (round.i >= round.words.length) return go('done');
+  if (round.mode === 'boss' && (round.hearts <= 0 || round.shield <= 0)) {
+    if (round.hearts <= 0) { const s = tower(player); s.cleared = round.boss + 1; s.gems += 10; s.energy = T.MAX_ENERGY; sfx('win'); save(); }
+    return go('bossend');
+  }
+  if (round.i >= round.words.length) return go(round.mode === 'fuel' ? 'tower' : 'done');
   draw(true); say();
 }
 function press(k) {
@@ -135,7 +196,10 @@ function press(k) {
     const right = E.isRight(r.words[r.i].w, r.typed);
     if (r.mode === 'test') { mark(right); return next(); }
     if (!r.failed) mark(right);
-    if (right) { r.ok = true; r.msg = r.failed ? 'You got it. This word comes back tomorrow.' : 'Right, first try!'; }
+    if (right) {
+      r.ok = true; if (r.failed && r.mode === 'fuel') { T.addEnergy(tower(player), 3); save(); r.gain = ' +3 energy.'; }
+      r.msg = (r.failed ? 'You got it. This word comes back tomorrow.' : 'Right, first try!') + (r.failed && r.mode === 'boss' ? '' : r.gain);
+    }
     else { r.failed = true; r.miss = r.typed; }
     return draw(true);
   }
@@ -144,8 +208,12 @@ function press(k) {
   document.getElementById('tray').innerHTML = tray();
 }
 const acts = {
-  who: () => { editing = null; go('who'); }, home: () => go('home'), den: () => go('den'), kind: i => { if (!player.dname || KINDS.some(k => k[1] === player.dname)) player.dname = ''; player.dragon = i; save(); draw(); }, manage: () => go('manage'), quit: () => go(round.results.length ? 'done' : 'home'),
-  pick: i => { player = data.players.find(p => p.id === i); go('home'); },
+  who: () => { editing = null; go('who'); }, home: () => go('home'), den: () => go('den'), kind: i => { if (!player.dname || KINDS.some(k => k[1] === player.dname)) player.dname = ''; player.dragon = i; save(); draw(); }, manage: () => go('manage'), quit: () => go(round.mode === 'fuel' ? 'tower' : round.mode === 'boss' || !round.results.length ? 'home' : 'done'),
+  climb: () => go('tower'), leave: () => { save(); go('home'); },
+  fuel: () => { save(); const words = towerWords(player, 5); begin(words, 'fuel', { tricky: words.filter(x => T.isTricky(x.w, player.progress[E.id(x.w)])).map(x => E.id(x.w)) }); },
+  fight: () => { const n = tower(player).cleared, h = T.bossHearts(n), words = towerWords(player, h + 2, true); begin(words, 'boss', { boss: n, hearts: h, max: h, shield: 3, tricky: words.filter(x => T.isTricky(x.w, player.progress[E.id(x.w)])).map(x => E.id(x.w)) }); },
+  flame: i => { const s = tower(player), n = +i; if (!s.flames.includes(n)) { if (s.gems < T.FLAMES[n][2]) return; s.gems -= T.FLAMES[n][2]; s.flames.push(n); sfx('gem'); } s.flame = n; save(); draw(); },
+  pick: i => { climb = null; player = data.players.find(p => p.id === i); go('home'); },
   review: () => { const t = E.dayKey(); begin(E.pickRound(E.dueWords(known(player), player.progress, t), player.progress, t), 'practice'); },
   practice: i => begin(E.pickRound(allLists(player).find(l => l.id === i).words, player.progress, E.dayKey()), 'practice'),
   test: i => begin(E.shuffle(allLists(player).find(l => l.id === i).words), 'test'),
@@ -161,7 +229,7 @@ const acts = {
     const ok = d?.version === 1 && Array.isArray(d.lists) && d.lists.every(l => l.id && Array.isArray(l.words) && l.words.length && l.words.every(x => typeof x.w === 'string')) && Array.isArray(d.players) && d.players.every(p => p.id && typeof p.name === 'string' && p.progress && Array.isArray(p.days));
     if (!ok) { document.querySelector('[data-act=restore]').textContent = 'That is not a backup'; return; }
     if (arm !== 'restore') { arm = 'restore'; return redraw(); }
-    data = d; save(); editing = null; go('who');
+    data = d; climb = null; save(); editing = null; go('who');
   }
 };
 // Redraw the lists page without losing half-typed text.
@@ -198,7 +266,19 @@ app.addEventListener('submit', async e => {
   const at = data.lists.findIndex(l => l.id === rec.id); if (at < 0) data.lists.unshift(rec); else data.lists[at] = rec;
   save(); editing = null; go('manage'); document.querySelector('[role=status]').textContent = `Saved ${words.length} words.`;
 });
+for (const [type, down] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['lostpointercapture', false]]) app.addEventListener(type, e => {
+  const b = e.target.closest?.('[data-pad]'); if (!b) return;
+  if (down) { e.preventDefault(); b.setPointerCapture(e.pointerId); } pad(b.dataset.pad, down);
+});
+app.addEventListener('contextmenu', e => { if (view === 'tower') e.preventDefault(); });
+addEventListener('keyup', e => { const k = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (k) pad(k, false); });
+addEventListener('blur', () => { for (const k of ['left', 'right', 'jump']) pad(k, false); });
+addEventListener('pagehide', () => { if (view === 'tower') save(); });
 addEventListener('keydown', e => {
+  if (view === 'tower' && game && !game.paused) {
+    const k = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (!k || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault(); document.activeElement?.blur?.(); if (!e.repeat) pad(k, true); return;
+  }
   if (view !== 'round' || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target.closest?.('button') && (e.key === 'Enter' || e.key === ' ') && e.target.matches(':focus-visible')) return;
   if (e.key.length === 1 || e.key === 'Enter' || e.key === 'Backspace') { e.preventDefault(); press(e.key === '\u2019' ? "'" : e.key); }

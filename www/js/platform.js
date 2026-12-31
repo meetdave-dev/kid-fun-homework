@@ -64,5 +64,18 @@ export const speech = {
   },
   stop() { turn++; player.pause(); synth?.cancel(); }
 };
+// Small game sounds, made on the spot. Start, end (Hz), seconds.
+const NOTES = { jump: [300, 520, .1], flap: [220, 420, .12], land: [150, 90, .06], gem: [900, 1500, .14], spring: [250, 900, .22], camp: [520, 1040, .35], hit: [500, 90, .3], hurt: [160, 60, .35], win: [440, 1320, .6] };
+let audio;
+export function sfx(name) {
+  const n = NOTES[name]; if (!n) return;
+  try {
+    audio ||= new (globalThis.AudioContext || globalThis.webkitAudioContext)(); audio.resume();
+    const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime;
+    o.type = 'triangle'; o.frequency.setValueAtTime(n[0], t); o.frequency.exponentialRampToValueAtTime(n[1], t + n[2]);
+    v.gain.setValueAtTime(.09, t); v.gain.exponentialRampToValueAtTime(.001, t + n[2]);
+    o.connect(v).connect(audio.destination); o.start(t); o.stop(t + n[2]);
+  } catch { }
+}
 if (speech.available) synth.getVoices();
 export const copy = text => navigator.clipboard.writeText(text);

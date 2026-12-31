@@ -32,7 +32,7 @@ export function dragon(kind, stage, fire = false) {
   <path d="M190 286l8 -9l5 9ZM202 286l6 -9l5 9ZM246 286l8 -9l5 9ZM258 286l6 -9l5 9Z" fill="#fff1dc"/>
   <g transform="translate(206 164) scale(${wing}) translate(-206 -164)"><g class="flap">${wings(w, c)}</g></g>
   <g transform="translate(284 92) scale(${head}) translate(-284 -92)">
-  ${fire ? '<g class="fire"><path d="M362 84C396 44 420 74 470 52C452 84 474 92 466 122C428 104 396 124 362 90Z" fill="#fff1dc"/><path d="M364 86C392 66 412 84 446 74C434 90 444 96 436 106C410 98 390 106 364 89Z" fill="#35d6c0"/></g>' : ''}
+  ${fire ? `<g class="fire"><path d="M362 84C396 44 420 74 470 52C452 84 474 92 466 122C428 104 396 124 362 90Z" fill="#fff1dc"/><path d="M364 86C392 66 412 84 446 74C434 90 444 96 436 106C410 98 390 106 364 89Z" fill="${typeof fire === 'string' ? fire : '#35d6c0'}"/></g>` : ''}
   <path d="M284 92L346 ${fire ? 106 : 94}C340 112 306 118 280 108Z" fill="${d}"/><path d="M282 50C254 44 234 30 220 4C254 12 288 22 304 42Z" fill="${b}"/>
   <path d="M260 66C268 40 300 34 322 46L362 62C374 68 374 82 364 86L328 94C314 104 284 110 270 100C256 92 254 78 260 66Z" fill="${c}"/>
   <path d="M302 46C284 36 268 22 260 -4C288 6 314 22 322 46Z" fill="#fff1dc"/><path d="M264 84L228 92L262 100L246 118L284 106Z" fill="${w}"/>
