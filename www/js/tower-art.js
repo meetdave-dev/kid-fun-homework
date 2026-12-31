@@ -62,7 +62,7 @@ export function play(canvas, tower, { art, kind, egg, flame, onEvents, onFrame }
     g.font = `800 ${size * k}px Lexend,sans-serif`; g.textAlign = 'center'; const w = g.measureText(text).width + 24 * k, h = size * 1.9 * k; if (keep) x = Math.max(w / 2 + 8, Math.min(width - w / 2 - 8, x));
     g.fillStyle = back; g.strokeStyle = ink; g.lineWidth = 3 * k; g.beginPath(); g.roundRect(x - w / 2, y - h, w, h, 10 * k); g.fill(); g.stroke(); g.fillStyle = ink; g.fillText(text, x, y - h * .33);
   };
-  const lesson = key => [`${key} to jump`, `${key} again in the air!`, `Hold ${key} to float`];
+  const lesson = key => [key === 'Jump' ? 'Tap Jump' : `${key} to jump`, `${key} again in the air!`, `Hold ${key} to float`];
   function tip() { // what the jump button does right now, until she has the hang of it
     const key = input.touch ? 'Jump' : 'SPACE'; if (tower.on || tower.open) return '';
     if (tower.dive) return taught.glide < 4 ? `Hold ${key} to float!` : '';
