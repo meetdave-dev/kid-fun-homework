@@ -20,7 +20,7 @@ i, n = map(int, a.shard.split('/')); only = set(filter(None, a.only.split(',')))
 out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
 
 # Words the voice gets wrong on its own: how it says them, and how they should sound.
-FIXES = {'sˈɛkɹətɹi': 'sˈɛkɹɪtˌɛɹi'}  # secretary, which came out as 'secretry'
+FIXES = {'sˈɛkɹətɹi': 'sˈɛkɹɪtˌɛɹi', 'nˈɛsᵻsɚɹi': 'nˈɛsᵻsˌɛɹi', 'lˈɛdʒəndɚɹi': 'lˈɛdʒəndˌɛɹi'}  # secretary, necessary, unnecessary and legendary, so the 'a' can be heard
 SLOW = {'secretary': .75}
 def sounds(text):
     p = k.tokenizer.phonemize(text, 'en-us')
