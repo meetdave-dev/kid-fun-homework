@@ -149,7 +149,9 @@ test('a half push on the thumbstick moves slower than a full push, both ways', (
 });
 test('the swag shop: every piece is sound, costs come off once, and purchases survive a merge', () => {
   const all = [...D.REWARDS, ...D.SUPER, ...G.SHOP]; assert.equal(new Set(all.map(r => r.id)).size, all.length); assert(G.SHOP.filter(r => /scarf/i.test(r.name)).length >= 2);
-  for (const r of G.SHOP) { assert(D.SLOTS.includes(r.slot) && r.cost > 0 && (r.slot === 'skin' ? r.colors.length === 4 : r.art && !/NaN|undefined/.test(r.art)), r.id); assert.equal(D.reward(r.id), r); }
+  for (const r of G.SHOP) { assert(D.SLOTS.includes(r.slot) && r.cost > 0 && (r.slot === 'skin' ? r.colors.length === 4 : r.slot === 'suit' ? r.colors.length === 4 && r.parts.hat && !/NaN|undefined/.test(Object.values(r.parts)) : r.art && !/NaN|undefined/.test(r.art)), r.id); assert.equal(D.reward(r.id), r); }
+  assert.deepEqual(D.putOn({ hat: 'cap', bag: 'tacobag', skin: 'gold' }, [D.reward('chicken')]), { bag: 'tacobag', suit: 'chicken' });
+  assert.deepEqual(D.putOn({ suit: 'chicken' }, [D.reward('cap')]), { suit: '', hat: 'cap' }); assert.deepEqual(D.putOn({ suit: 'chicken' }, [D.reward('tacobag')]), { suit: 'chicken', bag: 'tacobag' }); assert.deepEqual(D.putOn(undefined, []), {});
   for (const s of G.SETS) { assert(s.items.length >= 3, s.id); assert.equal(new Set(s.items.map(r => r.slot)).size, s.items.length, s.id); }
   const cost = id => D.reward(id).cost, base = { ...T.newTower(), cleared: 4, got: [1, 2, 3] };
   const a = side({ player: { counts: { '2026-12-30': 6 }, tower: { ...base, swag: ['tailbow', 'bunny'] } } }), b = side({ player: { counts: { '2026-12-31': 5 }, tower: { ...base, swag: ['bunny'] } } });

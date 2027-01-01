@@ -16,7 +16,7 @@ export function back(kind, down, wear) {
   <path d="M100 18Q130 20 128 46Q124 70 100 72Q76 70 72 46Q70 20 100 18Z" fill="${c}" ${out}/>
   <path d="M100 24l8 16h-16ZM100 46l9 17h-18ZM100 72l10 19h-20ZM100 96l9 17h-18Z" fill="${b}" stroke="${d}" stroke-width="2"/>
   <path d="M90 118Q94 142 124 148Q148 152 156 138L150 134L172 126L170 148L162 144Q150 164 120 160Q84 156 82 122Z" fill="${d}" ${out}/>
-  ${dress(wear, { neck: [100, 68, .5, 0], hair: [100, 22, .6, 0], hat: [100, 22, .62, 0], bag: [134, 104, .45, 0] })}</svg>`;
+  ${dress(wear, { neck: [100, 68, .5, 0], hair: [100, 22, .6, 0], hat: [100, 22, .62, 0], bag: [134, 104, .45, 0], rump: [100, 126, .8, 0], body: [106, 98, .5, 0] })}</svg>`;
 }
 // Grumbles walking toward you, 120 by 140. Feet swap to march.
 const foot = (x, y, c) => `<ellipse cx="${x}" cy="${y}" rx="15" ry="9" fill="${c}" ${out}/>`;

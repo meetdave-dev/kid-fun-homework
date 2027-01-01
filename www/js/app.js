@@ -1,7 +1,7 @@
 import * as E from './engine.js';
 import { room } from './shop-art.js';
 import { SHOP, SETS } from './swag.js';
-import { REWARDS, SUPER, reward, owned } from './wardrobe.js';
+import { REWARDS, SUPER, reward, owned, putOn } from './wardrobe.js';
 import { KINDS, STAGES, stageOf, dragon } from './dragon.js';
 import * as T from './tower.js';
 import { Dive, HEARTS } from './dive.js';
@@ -90,9 +90,10 @@ const TABS = [['sets', 'Costumes'], ['hat', 'Hats'], ['hair', 'Hair'], ['face', 
 const HELLO = ['Welcome in! I promise not to eat the scarves.', 'Darling! Those scales! Let\'s find you a hat.', 'Four hands, six pockets, one tailor. What are we wearing?', 'Try on anything. Mirrors are free!'];
 const OOH = ['Oh, that is SO you.', 'I got goosebumps. Moth bumps.', 'Give us a twirl! Tap your dragon.', 'The bosses will be jealous.', 'Stylish AND fireproof.', 'I stitched that one with all four hands.', 'Yes. Yes! YES!', 'Hmm... bold. I love it.'];
 const pick = a => a[Math.floor(Math.random() * a.length)];
+const line = id => id === 'chicken' ? pick(['Bawk bawk! Nobody will ever suspect a dragon.', 'The bosses will laugh. That is when you strike.', 'Please do not lay eggs in my shop.']) : pick(OOH);
 const setOf = id => id.startsWith('set:') && SETS.find(s => s.id === id.slice(4));
 const pieces = id => !id ? [] : setOf(id)?.items || [reward(id)];
-const wearing = (p, id) => ({ ...p.wear, ...Object.fromEntries(pieces(id).map(r => [r.slot, r.id])) });
+const wearing = (p, id) => putOn(p.wear, pieces(id));
 const onNow = (p, id) => pieces(id).every(r => p.wear?.[r.slot] === r.id);
 const missing = (p, id) => pieces(id).filter(r => !outfits(p).includes(r));
 const price = list => list.reduce((n, r) => n + (r.cost || 0), 0);
@@ -100,7 +101,7 @@ const bossNeeded = r => REWARDS.includes(r) ? `Beat boss ${REWARDS.indexOf(r) + 
 const gemsText = n => `${n} ${n === 1 ? 'gem' : 'gems'}`;
 function tag(p, id) { const need = missing(p, id); return onNow(p, id) ? 'Wearing' : !need.length ? 'Yours' : bossNeeded(need[0]) || gemsText(price(need)); }
 function rack(p) {
-  const list = shop.tab === 'sets' ? SETS.map(s => ({ id: `set:${s.id}`, name: s.name, art: dragon(kind(p), 3, false, wearing({}, `set:${s.id}`)) })) : [...SHOP, ...REWARDS, ...SUPER].filter(r => r.slot === shop.tab).map(r => ({ id: r.id, name: r.name, art: item(r) }));
+  const list = shop.tab === 'sets' ? [...SHOP.filter(r => r.slot === 'suit').map(r => [r.id, r.name.replace(' costume', '')]), ...SETS.map(s => [`set:${s.id}`, s.name])].map(([id, name]) => ({ id, name, art: dragon(kind(p), 3, false, wearing({}, id)) })) : [...SHOP, ...REWARDS, ...SUPER].filter(r => r.slot === shop.tab).map(r => ({ id: r.id, name: r.name, art: item(r) }));
   return list.map(x => `<button class="pick ${missing(p, x.id).length ? '' : 'mine'} ${shop.trial === x.id ? 'trying' : ''}" data-act="try" data-id="${x.id}" aria-pressed="${shop.trial ? shop.trial === x.id : onNow(p, x.id)}">${x.art}<b>${x.name}</b><span>${tag(p, x.id)}</span></button>`).join('');
 }
 function deal(p) {
@@ -226,7 +227,7 @@ const screens = {
   bossend() {
     const r = round, won = r.hearts <= 0, got = won && (r.super ? SUPER[(tower(player).supers || []).length - 1] : REWARDS[r.boss]), on = got && player.wear?.[got.slot] === got.id, missed = r.results.filter(x => !x.right);
     const st = stageOf(spelled(player)), grew = st > (r.stage ?? st) ? `<p class="grew">${esc(dname(player))} ${st === 1 ? 'hatched!' : `is now a ${STAGES[st][1].toLowerCase()}!`}</p>` : '';
-    return `<section class="stage"><div class="wrap">${won ? dragon(kind(player), stageOf(spelled(player)), T.FLAMES[tower(player).flame][1], got ? { ...player.wear, [got.slot]: got.id } : player.wear) : foeArt(r, '')}<h1>${won ? `You beat ${foe(r)}!` : `${foe(r)} won this time`}</h1>
+    return `<section class="stage"><div class="wrap">${won ? dragon(kind(player), stageOf(spelled(player)), T.FLAMES[tower(player).flame][1], got ? putOn(player.wear, [got]) : player.wear) : foeArt(r, '')}<h1>${won ? `You beat ${foe(r)}!` : `${foe(r)} won this time`}</h1>
       ${grew}${got ? `<p class="grew">You unlocked ${prize(got)}!</p><button ${on ? 'disabled' : 'class="go"'} data-act="wear" data-id="${got.id}">${on ? 'Looking good!' : 'Put it on'}</button>` : ''}<p>${won && r.super ? `You beat this week's super boss! You earned ${T.SUPER_GEMS} gems and a full tank. A new one arrives on Monday.` : r.super && !won ? 'It is still out there. Look over any words you missed, then try again.' : won ? `You earned 10 gems and a full tank. Next up: ${course(player)[1]} ${T.PLACES[placeOf(tower(player).cleared * T.STAGE + 1)].replace(/^The /, 'the ')}.` : 'Your spot in the tower is safe. Look over any words you missed, then try again.'}</p>${missed.length ? `<p>${missed.map(x => `<strong>${esc(x.w)}</strong>`).join(', ')}</p>` : ''}${gained(r)}
       <div class="row">${won ? `<button class="go" data-act="climb">${course(player)[2]}</button>` : `<button class="go" data-act="${r.super ? 'super' : 'fight'}">Fight again</button>`}<button data-act="home">Take a break</button></div></div></section>`;
   },
@@ -403,17 +404,17 @@ const acts = {
   swag: () => { shop = { tab: shop.tab, trial: '', line: pick(HELLO) }; go('swag'); },
   tab: i => { shop.tab = i; shop.trial = ''; document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === i)); restock(); document.getElementById('rack').scrollTop = 0; },
   try: i => {
-    if (missing(player, i).length) { shop.trial = shop.trial === i ? '' : i; if (shop.trial) shop.line = pick(OOH); sfx('land'); return restock(); }
+    if (missing(player, i).length) { shop.trial = shop.trial === i ? '' : i; if (shop.trial) shop.line = line(i); sfx(i === 'chicken' ? 'cluck' : 'land'); return restock(); }
     const off = !shop.trial && onNow(player, i); player.wear = off ? { ...player.wear, ...Object.fromEntries(pieces(i).map(r => [r.slot, ''])) } : wearing(player, i);
-    shop.trial = ''; if (!off) shop.line = pick(OOH); sfx('gem'); save(); restock();
+    shop.trial = ''; if (!off) shop.line = line(i); sfx(!off && i === 'chicken' ? 'cluck' : 'gem'); save(); restock();
   },
   buy: () => {
     const need = missing(player, shop.trial), cost = price(need), s = tower(player); if (!need.length || need.some(r => !r.cost) || s.gems < cost) return;
-    s.gems -= cost; s.swag = [...(s.swag || []), ...need.map(r => r.id)]; player.wear = wearing(player, shop.trial); shop.line = setOf(shop.trial) ? 'The WHOLE costume! I may cry on the fabric.' : 'Sold! It looks better on you than on the rack.'; shop.trial = ''; save(); restock(); sfx('fanfare'); celebrate(50); twirl();
+    s.gems -= cost; s.swag = [...(s.swag || []), ...need.map(r => r.id)]; player.wear = wearing(player, shop.trial); shop.line = setOf(shop.trial) || shop.trial === 'chicken' ? 'The WHOLE costume! I may cry on the fabric.' : 'Sold! It looks better on you than on the rack.'; shop.trial = ''; save(); restock(); sfx('fanfare'); celebrate(50); twirl();
   },
   bare: () => { player.wear = {}; shop.line = 'The natural look. A classic.'; sfx('land'); save(); restock(); },
-  twirl: () => { twirl(); sfx('flap'); },
-  wear: i => { const r = reward(i); if (!outfits(player).includes(r)) return; player.wear = { ...player.wear, [r.slot]: player.wear?.[r.slot] === i ? '' : i }; sfx('gem'); save(); draw(); },
+  twirl: () => { twirl(); sfx(player.wear?.suit === 'chicken' || shop.trial === 'chicken' ? 'cluck' : 'flap'); },
+  wear: i => { const r = reward(i); if (!outfits(player).includes(r)) return; player.wear = player.wear?.[r.slot] === i ? { ...player.wear, [r.slot]: '' } : putOn(player.wear, [r]); sfx('gem'); save(); draw(); },
   climb: () => play1(false), horde: () => play1(true), leave: () => { save(); go('home'); },
   fuel: () => { save(); const words = towerWords(player, T.FUEL_WORDS); begin(words, 'fuel', { tricky: words.filter(x => T.isTricky(x.w, player.progress[E.id(x.w)])).map(x => E.id(x.w)) }); },
   stand: () => { const words = towerWords(player, climb.breach); begin(words, 'fuel', { stand: true, tricky: words.filter(x => T.isTricky(x.w, player.progress[E.id(x.w)])).map(x => E.id(x.w)) }); },

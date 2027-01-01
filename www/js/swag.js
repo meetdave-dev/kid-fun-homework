@@ -16,7 +16,20 @@ const string = (y = -20) => l(`M0 0Q-8 ${y / 2} 0 ${y}`, ink, 3);
 const S = (set, slot, id, name, cost, x) => ({ id, slot, name, cost, ...(set && { set }), ...(slot === 'skin' ? { colors: x } : { art: x }) });
 const bangs = c => p('M-36 12Q-42 -32 4 -34Q46 -32 46 8Q38 -8 26 -10Q22 0 12 -8Q2 4 -8 -8Q-16 6 -24 -2Q-30 6 -36 12Z', c), strap = (d, c) => l(d, ink, 9) + l(d, c, 4.5);
 const H = (id, name, cost, art, back = '') => ({ ...S('', 'hair', id, name, cost, art), back }), B = (id, name, cost, art) => S('', 'bag', id, name, cost, art);
+// A suit is one item that dresses the whole dragon. Each part goes on the spot with the same name.
+const quill = (x, y, turn, c, k = 1) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${k})">${p('M0 6Q-19 -18 -9 -46Q0 -62 11 -46Q19 -18 0 6Z', c)}${l('M0 0V-36', '#d9b98a', 3)}</g>`;
+const fluff = (x, y) => l(`M${x - 11} ${y}Q${x} ${y + 15} ${x + 11} ${y}`, '#d3b98d', 4);
+const CHICKEN = {
+  id: 'chicken', slot: 'suit', name: 'Chicken costume', cost: 30, colors: ['#fff6e3', '#e2c99d', '#ffe3a3', '#fffdf6'], parts: {
+    hat: p('M-27 5Q-42 -12 -29 -23Q-20 -29 -14 -19Q-17 -42 -2 -44Q12 -44 11 -22Q20 -37 31 -28Q41 -16 26 5Q0 11 -27 5Z', '#e8352f') + l('M-24 -14Q-21 -19 -17 -15M-4 -32Q0 -36 4 -31', '#ff8d80', 4),
+    eye: o(0, 0, 13, '#fff') + o(4, 1, 5.5, ink, 0) + o(6, -2, 2, '#fff', 0),
+    beak: p('M-16 10Q-25 27 -14 33Q-7 35 -6 25Q-1 34 5 27Q8 18 1 12Z', '#e8352f') + p('M-17 4L15 6Q8 21 -14 15Z', '#e07a12') + p('M-19 -11Q12 -18 31 7Q10 8 -18 6Z', '#ffb01f') + o(0, -5, 2, ink, 0),
+    neck: [[-27, 12], [27, 12], [-14, 22], [14, 22], [0, 27], [-32, -2], [32, -2], [-18, 5], [18, 5], [0, 10]].map(([x, y]) => `<path d="M${x - 11} ${y - 14}Q${x - 12} ${y + 8} ${x} ${y + 15}Q${x + 12} ${y + 8} ${x + 11} ${y - 14}Z" fill="#fffdf6" stroke="#d3b98d" stroke-width="3.5" stroke-linejoin="round"/>`).join(''),
+    tail: quill(0, 6, -62, '#e2c99d') + quill(0, 6, 58, '#e2c99d') + quill(0, 4, -32, '#fff6e3', 1.15) + quill(0, 4, 30, '#fff6e3', 1.15) + quill(0, 4, 0, '#fffdf6', 1.3),
+    body: [[-34, -20], [-8, -24], [18, -18], [-46, 4], [-20, 2], [6, 2], [-34, 26], [-8, 26]].map(q => fluff(...q)).join(''),
+    feet: [-27, 27].map(x => l(`M${x} -14V2M${x} 2L${x - 17} 10M${x} 2L${x + 2} 13M${x} 2L${x + 20} 9`, ink, 12) + l(`M${x} -14V2M${x} 2L${x - 17} 10M${x} 2L${x + 2} 13M${x} 2L${x + 20} 9`, '#ffb01f', 6.5)).join('') } };
 export const SHOP = [
+  CHICKEN,
   // Scarves
   S('', 'neck', 'rainbowscarf', 'Rainbow scarf', 10, scarf('#e8452f', '#7a3fd0', l('M-21 -5L-22 13', '#ff9d35', 7) + l('M-10 -2L-11 16', '#ffe14d', 7) + l('M2 -1V17', '#4dbb55', 7) + l('M13 -2L14 15', '#3f8fc8', 7) + l('M24 -5L25 12', '#7a3fd0', 7), l('M1 24L18 18', '#ff9d35', 6) + l('M5 33L22 27', '#ffe14d', 6) + l('M8 42L26 36', '#4dbb55', 6) + l('M11 51L29 45', '#3f8fc8', 6))),
   S('', 'neck', 'starscarf', 'Starry night scarf', 12, scarf('#28356e', '#1d2550', star(-18, 4, 6, '#ffe14d') + star(1, 8, 6, '#ffe14d') + star(20, 3, 6, '#ffe14d'), star(11, 30, 7, '#ffe14d') + star(18, 45, 6, '#fff1dc') + fringe('#ffe14d'))),
