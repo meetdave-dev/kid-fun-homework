@@ -241,7 +241,7 @@ const screens = {
       <p role="status" class="${r.ok ? 'cheer' : ''}">${r.miss ? `You wrote <strong>${esc(r.miss)}</strong>. ${twins(x.w).includes(E.id(r.miss)) ? 'That\'s a real word, but it means something else. Look at the sentence.' : 'Study the underlined letters.'}` : esc(r.msg)}</p>
       ${r.miss ? '<button class="go" data-act="retry">Hide it and try again</button>' : r.ok ? '<button class="go" data-act="next">Next word</button>' : ''}</div></section>
       ${r.miss || r.ok ? '' : `<section class="keys">${['qwertyuiop', 'asdfghjkl'].map(k => `<div>${[...k].map(key).join('')}</div>`).join('')}
-      <div>${[..."zxcvbnm'-"].map(key).join('')}</div><div><button class="wide" data-key="Backspace">Delete</button>${/ /.test(x.w) ? '<button class="wide" data-key=" ">Space</button>' : ''}<button class="wide go" data-key="Enter">Check</button></div></section>`}`;
+      <div>${[..."zxcvbnm'-"].map(key).join('')}</div><div><button class="wide" data-key="Backspace">Backspace</button>${/ /.test(x.w) ? '<button class="wide" data-key=" ">Space</button>' : ''}<button class="wide go" data-key="Enter">Check</button></div></section>`}`;
   },
   done() {
     const r = round, right = r.results.filter(x => x.right).length, st = stageOf(spelled(player)), grew = st > (r.stage ?? st);
