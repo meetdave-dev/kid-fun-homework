@@ -156,3 +156,39 @@ test('the swag shop: every piece is sound, costs come off once, and purchases su
   const m = S.merge(a, b); assert.deepEqual(m.player.tower.swag, ['bunny', 'tailbow']); assert.equal(m.player.tower.gems, 3 + 40 + 11 - cost('bunny') - cost('tailbow')); assert.deepEqual(S.merge(b, a).player.tower.swag, m.player.tower.swag);
   assert.equal(D.owned(1, 0, ['bunny']).length, 2); assert(G.SHOP.filter(r => r.slot === 'hair').length > 5 && G.SHOP.filter(r => r.slot === 'bag').length > 5);
 });
+
+import { Guard, wave, LIVES } from '../www/js/guard.js';
+const hold = (cleared, endless, aim) => { // plays a bridge battle the way a fairly quick kid might: looks twice a second or so, and is a bit off
+  const s = { ...T.newTower(), cleared, camp: cleared * 10, best: cleared * 10, energy: 60 }, t = new Guard(s, endless), n = { again: 0, boss: 0, over: 0 }; let i = 0, used = 0, to = 0;
+  for (; !n.boss && !n.over && n.again < 3 && i < 120 * 900; i++) {
+    if (i % 45 === 0) to = aim(t) + Math.sin(i) * 45;
+    const was = s.energy, ev = t.step(1 / 120, { left: to < t.x - 8, right: to > t.x + 8, blaze: aim !== idle && i % 480 < 400 }); used += Math.max(0, was - s.energy); if (s.energy <= 0) s.energy = 36;
+    for (const e of ev) if (e in n) n[e]++;
+    if (t.breach) { n.words = (n.words || 0) + t.breach; t.rescue((n.words * 7) % 10 < 6); } // spells about six in ten stands right
+  }
+  return { ...n, won: t.won, crew: t.crew, secs: Math.round(i / 120), used: Math.round(used), camp: s.camp, horde: s.horde, gems: s.gems, got: s.got };
+};
+const idle = () => 0, first = l => l.slice().sort((a, b) => a.z - b.z)[0];
+const both = t => { const f = first(t.foes), b = first(t.barrels); return b && b.z < 850 && (!f || f.z > 520) ? 100 : f ? f.x : -90; };
+test('the bridge can be held at every stage, costs about a tank, and doing nothing loses', () => {
+  for (const cleared of [2, 5, 8, 11, 20, 41]) { const r = hold(cleared, false, both); console.log(`# bridge ${cleared}: ${JSON.stringify({ ...r, got: r.got.length })}`); assert(r.boss && r.again <= 1, `bridge ${cleared}`); assert.equal(r.camp, (cleared + 1) * 10); assert(r.used < 100); }
+  assert.equal(hold(2, false, idle).again, 3);
+});
+test('the endless bridge ends, keeps the best wave and pays each new best once', () => {
+  const r = hold(0, true, both); console.log(`# endless: ${r.won} waves in ${r.secs}s`); assert(r.over && r.won >= 8 && r.won < 60); assert.equal(r.horde, r.won); assert.equal(r.gems, r.got.length); assert.equal(r.camp, 0);
+  assert(hold(0, true, t => first(t.foes)?.x ?? -90).won < r.won, 'barrels matter');
+  assert.deepEqual(wave(20, 3), wave(20, 3));
+});
+test('when the horde reaches her, the battle waits, and perfect spelling blasts it back', () => {
+  const s = { ...T.newTower(), energy: 60 }, t = new Guard(s, true); t.step(1 / 120, {}); t.rest = 0; t.busy = true;
+  const foe = (type, z, hp) => ({ type, x: 0, z, hp, max: hp, speed: 90, r: 24, step: 0 }); t.foes = [foe('grunt', .1, 1), foe('grunt', 200, 9), foe('giant', 300, 80), foe('grunt', 900, 2)];
+  assert(t.step(1 / 120, {}).includes('breach')); assert.equal(t.breach, 1); const z = t.foes[0].z; t.step(1, {}); assert.equal(t.foes[0].z, z);
+  t.rescue(true); assert.equal(t.hearts, LIVES); assert.deepEqual(t.foes.map(f => [f.type, f.hp]), [['giant', 55], ['grunt', 2]]); assert(t.step(1 / 120, {}).includes('boom'));
+  t.safe = 0; t.foes = [foe('giant', .1, 60)]; t.step(1 / 120, {}); assert.equal(t.breach, 2); t.rescue(false); assert.equal(t.hearts, LIVES - 1); assert.equal(t.foes[0].z, 700);
+});
+test('a run out of energy on the bridge waits for spelling, and a full loss keeps the camp', () => {
+  const s = { ...T.newTower(), cleared: 2, camp: 25, best: 25, energy: .01 }, t = new Guard(s); assert.equal(t.now, 6); let empty = 0;
+  for (let i = 0; i < 600; i++) if (t.step(1 / 120, { blaze: true }).includes('empty')) empty++; assert.equal(empty, 1);
+  let again = false; const asked = []; for (let i = 0; i < 12000 && !again; i++) { again = t.step(1 / 120, {}).includes('again'); if (t.breach) { asked.push(t.breach); t.rescue(false); } } assert(again); assert.deepEqual(asked, [1, 2, 3]); assert.equal(t.now, 6); assert.equal(t.hearts, LIVES); assert.equal(s.camp, 25);
+  const done = new Guard({ ...T.newTower(), cleared: 2, camp: 30, best: 30 }); assert.deepEqual(done.step(1 / 120, {}), ['boss']);
+});
