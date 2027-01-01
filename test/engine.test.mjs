@@ -14,10 +14,30 @@ test('sound-alikes are all in the bank, and no sentence gives away or mixes up i
 });
 test('the score climbs to 100 as words are remembered, and slips on a miss', () => {
   const words = [...bank.shared, ...bank.levels[0].lists].flatMap(l => l.words.map(([w]) => w)), p = {}; let day = '2027-01-04', last = 0;
-  assert.equal(words.length, 300); assert.equal(E.score(words, p), 0);
+  assert.equal(words.length, 600); words.length = E.GOAL; assert.equal(E.score(words, p), 0);
   for (const gap of [1, 3, 0]) { for (const w of words) p[E.id(w)] = E.record(p[E.id(w)], true, day); const n = E.score(words, p); assert(n > last); last = n; day = E.addDays(day, gap); }
   assert.equal(last, 100); p.there = E.record(p.there, false, day); assert(E.score(words, p) < 100 && E.score(words, p) > 99);
   assert.equal(Math.round(E.weeksLeft('2027-06-01')), 2); assert(E.weeksLeft('2027-06-15') > 50);
+});
+test('adding words never lowers a score, and it stops at 100', () => {
+  const p = { cat: { box: 3, due: '2027-01-01', right: 3, wrong: 0 } };
+  assert.equal(E.score(['cat'], p), E.score(['cat', 'dog', 'emu'], p));
+  const many = Array.from({ length: 400 }, (_, i) => `w${i}`); assert.equal(E.score(many, Object.fromEntries(many.map(w => [w, p.cat]))), 100);
+});
+test('game rounds are mostly new words, even with a pile of reviews', () => {
+  const words = Array.from({ length: 60 }, (_, i) => ({ w: `w${i}` })), day = '2027-01-10', p = {};
+  for (let i = 0; i < 30; i++) p[`w${i}`] = { box: i < 5 ? 0 : 1, due: day, right: 1, wrong: i < 5 ? 1 : 0 };
+  const isNew = x => !p[x.w];
+  for (let i = 0; i < 50; i++) {
+    assert.equal(E.mixRound(words, p, day, 3).filter(isNew).length, 2);
+    const boss = E.mixRound(words, p, day, 10, { missed: true }), old = boss.filter(x => !isNew(x));
+    assert.equal(new Set(boss.map(x => x.w)).size, 10); assert.equal(old.length, 4); assert(old.every(x => p[x.w].wrong));
+  }
+  assert(E.mixRound(words, p, day, 3, { first: new Set(['w40', 'w41']) }).filter(isNew).every(x => ['w40', 'w41'].includes(x.w)));
+  // a missed word rests until tomorrow, and nothing repeats in a day while new words last
+  const seen = new Set(), q = {}; for (let n = 0; n < 20; n++) for (const x of E.mixRound(words, q, day, 3, { missed: true })) { assert(!seen.has(x.w), x.w); seen.add(x.w); q[x.w] = E.record(null, n % 2 > 0, day); }
+  // with no new words left it still fills the round, with words not tried today first
+  q.w7 = { box: 2, due: '2027-01-11', right: 2, wrong: 0 }; const last = E.mixRound(words, q, day, 3); assert.equal(last.length, 3); assert(last.some(x => x.w === 'w7'));
 });
 test('schedule', () => {
   let e = E.record(null, true, '2026-12-30'); assert.deepEqual([e.box, e.due], [1, '2026-12-31']);

@@ -43,7 +43,9 @@ export const mastered = (words, progress) =>
 
 // The speller score, 0 to 100. A word counts more each time it is remembered on a later day, and in full once mastered.
 export const credit = e => !e ? 0 : [e.right ? .2 : 0, .4, .7, 1][Math.min(e.box, MASTERED)];
-export const score = (words, progress) => 100 * words.reduce((n, w) => n + credit(Object.hasOwn(progress, id(w)) ? progress[id(w)] : null), 0) / words.length;
+// The goal is a number of mastered words, so adding words to the bank never lowers anyone's score.
+export const GOAL = 300;
+export const score = (words, progress) => Math.min(100, 100 * words.reduce((n, w) => n + credit(Object.hasOwn(progress, id(w)) ? progress[id(w)] : null), 0) / GOAL);
 export const weekStart = day => { const [y, m, d] = day.split('-').map(Number); return addDays(day, -((new Date(y, m - 1, d).getDay() + 6) % 7)); }; // Monday
 export const weekNumber = day => { const [y, m, d] = weekStart(day).split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / 6048e5); };
 export const weekCount = (counts = {}, today) => { const from = weekStart(today); return Object.keys(counts).reduce((n, k) => n + (k >= from && k <= today ? counts[k] : 0), 0); };
@@ -61,6 +63,18 @@ export function shuffle(list, rnd = Math.random) {
 export function pickRound(words, progress, today, size = 10, rnd) {
   const rank = x => { const p = progress[id(x.w)]; return !p ? 1 : p.due <= today ? 0 : 2 + p.box; };
   return shuffle(shuffle(words, rnd).sort((a, b) => rank(a) - rank(b)).slice(0, size), rnd);
+}
+// A game round: mostly words never tried before, plus a few that are due for review.
+// `first` holds ids to offer before other new words. `missed` puts missed words at the front of the reviews.
+export const REVIEWS = .4; // the most of a round that reviews may fill while there are new words left
+export function mixRound(words, progress, today, size, { first = new Set(), missed = false, rnd } = {}) {
+  const at = x => Object.hasOwn(progress, id(x.w)) ? progress[id(x.w)] : null, by = f => (a, b) => f(a) - f(b);
+  const justSeen = e => e.due === addDays(today, e.box ? GAPS[e.box] : 1); // tried today
+  const all = shuffle(words, rnd), fresh = all.filter(x => !at(x)).sort(by(x => first.has(id(x.w)) ? 0 : 1));
+  const due = all.filter(x => at(x) && at(x).due <= today).sort(by(x => missed && at(x).wrong ? 0 : 1));
+  const rest = all.filter(x => at(x) && at(x).due > today).sort(by(x => (justSeen(at(x)) ? 10 : 0) + at(x).box));
+  const some = due.slice(0, Math.floor(size * REVIEWS));
+  return shuffle([...some, ...fresh, ...due.slice(some.length), ...rest].slice(0, size), rnd);
 }
 // One word per line, or commas. "their: They lost their hats." adds a sentence.
 export function parseWords(text) {

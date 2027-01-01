@@ -131,7 +131,7 @@ function known(p) { // every word this player could review, once each
     for (const x of l.words) if (!m.has(E.id(x.w))) m.set(E.id(x.w), x);
   return [...m.values()];
 }
-const spelled = p => Object.values(p.progress).filter(x => x.right > 0).length;
+const spelled = p => Object.values(p.progress).reduce((n, x) => n + x.right, 0); // every word spelled right on the first try, repeats too. This is what grows the dragon.
 const kind = p => p.dragon || KINDS[Math.max(0, data.players.indexOf(p)) * 2 % KINDS.length][0];
 const kindOptions = sel => KINDS.map(k => `<option value="${k[0]}" ${k[0] === sel ? 'selected' : ''}>${k[1]}</option>`).join('');
 const pic = (p, fire) => dragon(kind(p), stageOf(spelled(p)), fire && T.FLAMES[tower(p).flame][1], p.wear);
@@ -141,12 +141,12 @@ const tower = p => p.tower ||= T.newTower();
 let climb = null, game = null; // the climb in progress, and the running canvas
 const bossName = p => T.BOSSES[tower(p).cleared % T.BOSSES.length];
 const meter = (n, max, label) => `<div class="meter" role="img" aria-label="${label}: ${n} of ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>`;
-function towerWords(p, n, fight) { // due words, then school words, then new ones. Bosses go for missed words first.
-  const today = E.dayKey(), mine = [...schoolLists(p).flatMap(l => l.words), ...gradeLists(p).flatMap(l => l.words.map(([w, s]) => ({ w, s })))], own = new Set(schoolLists(p).flatMap(l => l.words.map(x => E.id(x.w))));
-  const pool = new Map(); for (const x of [...mine, ...E.dueWords(known(p), p.progress, today)]) if (!pool.has(E.id(x.w))) pool.set(E.id(x.w), x);
-  const rank = x => { const e = p.progress[E.id(x.w)]; if (fight && e?.wrong && e.box < E.MASTERED) return -1; return !e ? (own.has(E.id(x.w)) ? 1 : 2) : e.due <= today ? 0 : 3 + e.box; };
-  return E.shuffle(E.shuffle([...pool.values()]).sort((a, b) => rank(a) - rank(b)).slice(0, n));
+function towerWords(p, n, missed) { // mostly new words, school words first, with a few reviews mixed in
+  const today = E.dayKey(), school = schoolLists(p).flatMap(l => l.words), pool = new Map();
+  for (const x of [...school, ...gradeLists(p).flatMap(l => l.words.map(([w, s]) => ({ w, s }))), ...E.dueWords(known(p), p.progress, today)]) if (!pool.has(E.id(x.w))) pool.set(E.id(x.w), x);
+  return E.mixRound([...pool.values()], p.progress, today, n, { first: new Set(school.map(x => E.id(x.w))), missed });
 }
+const untried = p => { const all = new Map(allLists(p).flatMap(l => l.words).map(x => [E.id(x.w), x])); return [...all.values()].filter(x => !Object.hasOwn(p.progress, E.id(x.w))); };
 const dname = p => p.dname || KINDS.find(k => k[0] === kind(p))[1];
 const peaks = '<svg class="peaks" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true"><path d="M0 130L130 60L230 120L400 20L450 34L500 18L690 140L850 70L980 130L1110 50L1200 100V220H0Z" fill="#c43a35"/><path d="M400 20L450 34L500 18L560 58L510 78L470 56L440 96L410 60L350 50Z" fill="#ffd98a"/><path d="M0 190L180 120L330 186L560 110L760 190L960 120L1200 186V220H0Z" fill="#7a1b2c"/></svg>';
 const levelOptions = sel => bank.levels.map(l => `<option value="${l.id}" ${l.id === sel ? 'selected' : ''}>${l.name}</option>`).join('');
@@ -167,18 +167,19 @@ const screens = {
       <div class="row"><button class="go">Start</button><button type="button" data-act="signout">Sign out</button><span role="status" class="bad"></span></div></form>`;
   },
   home() {
-    const p = player, n = spelled(p), st = stageOf(n), up = STAGES[st + 1], today = E.dayKey(), due = E.dueWords(known(p), p.progress, today).length;
+    const p = player, n = spelled(p), st = stageOf(n), up = STAGES[st + 1], today = E.dayKey(), due = E.dueWords(known(p), p.progress, today).length, fresh = untried(p).length;
+    const tried = l => l.words.filter(x => Object.hasOwn(p.progress, E.id(x.w))).length; // lists with the most new words go first
     const week = [6, 5, 4, 3, 2, 1, 0].map(n => E.addDays(today, -n));
     const name = k => new Date(...k.split('-').map((v, i) => v - (i === 1))).toLocaleDateString('en-US', { weekday: 'long' });
     return `<section class="hero scene">${peaks}<div class="wrap duo"><div class="stack"><h1>Hi, ${esc(p.name)}</h1>
-      <p><strong>${esc(dname(p))}</strong>, ${STAGES[st][1].toLowerCase()}. ${up ? `Spell ${up[0] - n} more ${up[0] - n === 1 ? 'word' : 'words'} right to ${st ? 'grow' : 'hatch the egg'}.` : `${n} words spelled.`}</p>
+      <p><strong>${esc(dname(p))}</strong>, ${STAGES[st][1].toLowerCase()}. ${up ? `${n} ${n === 1 ? 'word' : 'words'} spelled right so far. Spell ${up[0] - n} more ${up[0] - n === 1 ? 'word' : 'words'} right on the first try to ${st ? `become a ${up[1].toLowerCase()}` : 'hatch the egg'}.` : `${n} words spelled.`}</p>
       ${scoreCard(p)}
       ${superCard(p)}
       <div><button class="go big" data-act="climb">${tower(p).best ? `${T.goesDown(tower(p).cleared) ? 'Dive down' : 'Climb'} Dragon Tower: floor ${tower(p).camp}` : 'Climb Dragon Tower'}</button></div>
-      <p>${due ? `${due} ${due === 1 ? 'word is' : 'words are'} ready to review.` : 'Nothing to review right now. Pick a list below.'}</p>
-      <div class="row">${due ? '<button data-act="review">Review words</button>' : ''}<button data-act="swag">Swag Shop</button><button data-act="den">Dragon den</button><button data-act="manage">Word lists</button><button data-act="signout">Sign out</button></div>${acct ? `<p id="sync" class="hint" role="status">${esc(acct.status)}</p>` : ''}
+      <p>${due ? `${due} ${due === 1 ? 'word is' : 'words are'} ready to review.` : 'Nothing to review right now.'}${fresh ? ` ${fresh} new ${fresh === 1 ? 'word' : 'words'} waiting for you.` : ''}</p>
+      <div class="row">${due ? '<button data-act="review">Review words</button>' : ''}${fresh ? '<button data-act="fresh">New words</button>' : ''}<button data-act="swag">Swag Shop</button><button data-act="den">Dragon den</button><button data-act="manage">Word lists</button><button data-act="signout">Sign out</button></div>${acct ? `<p id="sync" class="hint" role="status">${esc(acct.status)}</p>` : ''}
       <div class="week">${week.map(k => `<span class="${p.days.includes(k) ? 'on' : ''}" role="img" aria-label="${name(k)}: ${p.days.includes(k) ? 'practiced' : 'no practice'}">${name(k)[0]}</span>`).join('')}</div></div>${pic(p)}</div></section>
-      <div class="wrap stack">${[['School lists', schoolLists(p)], ['Sound-alikes and mix-ups', bank.shared], [`${level(p).name} words`, level(p).lists]].filter(([, x]) => x.length).map(([title, group]) => `<h2>${title}</h2><div class="grid">${group.map(g => allLists(p).find(l => l.id === g.id)).map(l => { const m = E.mastered(l.words, p.progress); return `<article class="card"><h3>${esc(l.title)}</h3><p class="hint">${esc(l.tip || 'School list')}</p>
+      <div class="wrap stack">${[['School lists', schoolLists(p)], ['Sound-alikes and mix-ups', bank.shared], [`${level(p).name} words`, level(p).lists]].filter(([, x]) => x.length).map(([title, group]) => `<h2>${title}</h2><div class="grid">${group.map(g => allLists(p).find(l => l.id === g.id)).sort((a, b) => tried(a) - tried(b)).map(l => { const m = E.mastered(l.words, p.progress); return `<article class="card"><h3>${esc(l.title)}</h3><p class="hint">${esc(l.tip || 'School list')}</p>
       <div class="bar"><i style="width:${100 * m / l.words.length}%"></i></div><p class="hint">${m} of ${l.words.length} mastered</p>
       <div class="row"><button class="go" data-act="practice" data-id="${l.id}">Practice</button><button data-act="test" data-id="${l.id}">Test</button></div></article>`; }).join('')}</div>`).join('')}
       <p class="hint">A word is mastered once you spell it right on three separate days, spaced apart. Each word adds to your score a little more every time you remember it, and Dragon Tower words count too. Missing a word takes some back until you get it again.</p></div>`;
@@ -218,8 +219,9 @@ const screens = {
   },
   bossend() {
     const r = round, won = r.hearts <= 0, got = won && (r.super ? SUPER[(tower(player).supers || []).length - 1] : REWARDS[r.boss]), on = got && player.wear?.[got.slot] === got.id, missed = r.results.filter(x => !x.right);
+    const st = stageOf(spelled(player)), grew = st > (r.stage ?? st) ? `<p class="grew">${esc(dname(player))} ${st === 1 ? 'hatched!' : `is now a ${STAGES[st][1].toLowerCase()}!`}</p>` : '';
     return `<section class="stage"><div class="wrap">${won ? dragon(kind(player), stageOf(spelled(player)), T.FLAMES[tower(player).flame][1], got ? { ...player.wear, [got.slot]: got.id } : player.wear) : foeArt(r, '')}<h1>${won ? `You beat ${foe(r)}!` : `${foe(r)} won this time`}</h1>
-      ${got ? `<p class="grew">You unlocked ${prize(got)}!</p><button ${on ? 'disabled' : 'class="go"'} data-act="wear" data-id="${got.id}">${on ? 'Looking good!' : 'Put it on'}</button>` : ''}<p>${won && r.super ? `You beat this week's super boss! You earned ${T.SUPER_GEMS} gems and a full tank. A new one arrives on Monday.` : r.super && !won ? 'It is still out there. Look over any words you missed, then try again.' : won ? `You earned 10 gems and a full tank. Next up: ${T.goesDown(tower(player).cleared) ? 'a dive down through' : 'a climb up through'} ${T.PLACES[tower(player).cleared % 5]}.` : 'Your spot in the tower is safe. Look over any words you missed, then try again.'}</p>${missed.length ? `<p>${missed.map(x => `<strong>${esc(x.w)}</strong>`).join(', ')}</p>` : ''}${gained(r)}
+      ${grew}${got ? `<p class="grew">You unlocked ${prize(got)}!</p><button ${on ? 'disabled' : 'class="go"'} data-act="wear" data-id="${got.id}">${on ? 'Looking good!' : 'Put it on'}</button>` : ''}<p>${won && r.super ? `You beat this week's super boss! You earned ${T.SUPER_GEMS} gems and a full tank. A new one arrives on Monday.` : r.super && !won ? 'It is still out there. Look over any words you missed, then try again.' : won ? `You earned 10 gems and a full tank. Next up: ${T.goesDown(tower(player).cleared) ? 'a dive down through' : 'a climb up through'} ${T.PLACES[tower(player).cleared % 5]}.` : 'Your spot in the tower is safe. Look over any words you missed, then try again.'}</p>${missed.length ? `<p>${missed.map(x => `<strong>${esc(x.w)}</strong>`).join(', ')}</p>` : ''}${gained(r)}
       <div class="row">${won ? `<button class="go" data-act="climb">${T.goesDown(tower(player).cleared) ? 'Dive in' : 'Keep climbing'}</button>` : `<button class="go" data-act="${r.super ? 'super' : 'fight'}">Fight again</button>`}<button data-act="home">Take a break</button></div></div></section>`;
   },
   round() {
@@ -296,6 +298,8 @@ function runTower() {
       }
     } });
   toast(climb.dive ? 'Step off the ledge! Hold jump to float, but your wings get tired. Let go to rest them, and don\'t let the gulper catch you!' : climb.y < 1 ? game.input.touch ? 'Follow the signs! Slide your left thumb to move. Tap the flame for fire.' : 'Follow the signs! Arrows to move, F for fire.' : T.PLACES[placeOf(climb.floor + 1)]);
+  if (climb.size !== undefined && stage > climb.size) { toast(`${dname(player)} ${stage === 1 ? 'hatched!' : `is now a ${STAGES[stage][1].toLowerCase()}!`}`); sfx('fanfare'); celebrate(80); }
+  climb.size = stage;
 }
 const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'jump', w: 'jump', ' ': 'jump', f: 'fire', x: 'fire', ArrowDown: 'fire' };
 function pad(name, down) { if (!game || game.paused) return; if (name === 'fire') { if (down) game.input.fire = true; } else if (name === 'jump') { if (down && !game.input.hold) game.input.press = true; game.input.hold = down; } else game.input[name] = down; }
@@ -406,6 +410,7 @@ const acts = {
   later: () => { omen = ''; go(after); },
   flame: i => { const s = tower(player), n = +i; if (!s.flames.includes(n)) { if (s.gems < T.FLAMES[n][2]) return; s.gems -= T.FLAMES[n][2]; s.flames.push(n); sfx('gem'); } s.flame = n; save(); draw(); },
   review: () => { const t = E.dayKey(); begin(E.pickRound(E.dueWords(known(player), player.progress, t), player.progress, t), 'practice'); },
+  fresh: () => begin(E.shuffle(untried(player)).slice(0, 10), 'practice'),
   practice: i => begin(E.pickRound(allLists(player).find(l => l.id === i).words, player.progress, E.dayKey()), 'practice'),
   test: i => begin(E.shuffle(allLists(player).find(l => l.id === i).words), 'test'),
   missed: () => begin(round.results.filter(x => !x.right).map(({ w, s }) => ({ w, s })), 'practice'),

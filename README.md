@@ -3,7 +3,8 @@ Spelling practice for iPad. Plain HTML, CSS and JavaScript with no build step.
 
 - `npm start` serves it at localhost:8080, `npm test` checks the logic and word lists.
 - `www/js/engine.js`: spelling and scheduling logic. `www/words.json`: word lists.
-- Score: `engine.js` gives each word in the player's grade up to one point of credit, and 100 means every one is mastered. `shared` words in `words.json` count for both grades, and `twins` are the sound-alike groups.
+- Score: `engine.js` gives each word in the player's grade up to one point of credit, and 100 means `GOAL` (300) of them are mastered, so new words can be added without lowering a score. `shared` words in `words.json` count for both grades, and `twins` are the sound-alike groups.
+- Game rounds: `mixRound` in `engine.js` fills at least 60% of each round with words the player has never tried, while any are left.
 - `www/js/wardrobe.js`: hats, clothes and skins, one for each boss beaten. Add more at the end of the list.
 - Super boss: wakes when 40 words in a week (from Monday) have raised the score. `WEEK_GOAL` in `tower.js`, art in `superBoss` in `tower-art.js`.
 - Swag Shop: items, prices and costumes are in `www/js/swag.js`, the tent and shopkeeper in `shop-art.js`. Gems are recalculated from floors, bosses, words and purchases when devices sync.
