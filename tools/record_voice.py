@@ -19,6 +19,14 @@ words = [w for l in [{'lists': bank['shared']}, *bank['levels']] for x in l['lis
 i, n = map(int, a.shard.split('/')); only = set(filter(None, a.only.split(',')))
 out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
 
+# Words the voice gets wrong on its own: how it says them, and how they should sound.
+FIXES = {'sˈɛkɹətɹi': 'sˈɛkɹɪtˌɛɹi'}  # secretary, which came out as 'secretry'
+SLOW = {'secretary': .75}
+def sounds(text):
+    p = k.tokenizer.phonemize(text, 'en-us')
+    for wrong, right in FIXES.items(): p = p.replace(wrong, right)
+    return p
+
 def last_part(pcm, rate):
     """Keep what follows the longest pause: the word after 'Your word is'."""
     f = rate // 100
@@ -34,7 +42,7 @@ def last_part(pcm, rate):
 
 def record(text, path, speed, lead=''):
     for slower in (0, .06, .12, .18):  # slow down until the pause is clear enough to cut at
-        pcm, rate = k.create(lead + text, voice=a.voice, speed=speed - slower, lang='en-us', trim=False)  # trimming cuts soft first sounds, as in foreign
+        pcm, rate = k.create(sounds(lead + text), voice=a.voice, speed=speed - slower, is_phonemes=True, trim=False)  # trimming cuts soft first sounds, as in foreign
         pcm = np.asarray(pcm).squeeze()
         if lead: pcm = last_part(pcm, rate)
         if pcm is not None: break
@@ -48,5 +56,5 @@ def record(text, path, speed, lead=''):
 
 for w, s in words[i::n]:
     if only and w not in only or a.missing and pathlib.Path(a.missing, f'{w.lower()}-s.mp3').exists(): continue
-    record(w + '.', out / f'{w.lower()}.mp3', a.speed, 'Your word is... ')  # a lone word comes out mumbled
+    record(w + '.', out / f'{w.lower()}.mp3', SLOW.get(w, a.speed), 'Your word is... ')  # a lone word comes out mumbled
     if not a.words_only: record(s, out / f'{w.lower()}-s.mp3', .92)
