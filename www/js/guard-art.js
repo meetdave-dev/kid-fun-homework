@@ -73,7 +73,7 @@ export function battle(canvas, t, { art, kind, wear, egg, flame, onEvents, onFra
     for (const q of words) { g.globalAlpha = Math.min(1, q.t * 2); g.font = `900 ${q.s}px Lexend,sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = q.s * .22; g.strokeStyle = ink; g.strokeText(q.text, q.x, q.y); g.fillStyle = q.c; g.fillText(q.text, q.x, q.y); } g.globalAlpha = 1;
     if (flash > 0 && !calm) { g.globalAlpha = Math.min(.5, flash * 1.2); g.fillStyle = '#fff1dc'; g.fillRect(-20, -20, width + 40, height + 40); g.globalAlpha = 1; }
     g.restore();
-    const px = Math.max(15, Math.min(24, height / 28)); if (t.rest > 0 && !t.over) sign(t.now % 5 ? `Wave ${t.now}` : `Wave ${t.now}: here comes a giant!`, width / 2, height * .42, px * 1.5, t.now % 5 ? '#ffd34d' : '#ff9dc6');
+    const px = Math.max(15, Math.min(24, height / 28)); if (t.rest > 0) sign(t.now % 5 ? `Wave ${t.now}` : `Wave ${t.now}: here comes a giant!`, width / 2, height * .42, px * 1.5, t.now % 5 ? '#ffd34d' : '#ff9dc6');
     else if (t.time < 9 && t.now === t.won + 1 && t.won % 5 === 0 && t.flame <= 0) sign(input.touch ? 'Hold the flame to breathe fire!' : 'Hold SPACE to breathe fire!', X(t.x, 0), height * (base - .16), px);
     else if (t.won === 0 && t.barrels[0]?.z < 700 && t.crew < 3) sign('Burst the barrels for helpers!', X(100, 300), Y(t.barrels[0].z) - 130 * S(t.barrels[0].z) * road, px, '#9be8ff');
   }

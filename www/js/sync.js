@@ -12,7 +12,7 @@ function mergeTower(a, b, counts = {}) {
   const newer = (b.at || 0) > (a.at || 0) ? b : a, got = union(a.got, b.got), flames = union(a.flames, b.flames), cleared = Math.max(a.cleared, b.cleared), supers = union(a.supers, b.supers), swag = union(a.swag, b.swag), words = Object.values(counts).reduce((n, x) => n + x, 0);
   // Gems are worked out from what was collected, won and spent, so nothing is counted twice.
   const gems = Math.max(0, got.length + 10 * cleared + SUPER_GEMS * supers.length + words - spent(swag) - flames.reduce((n, f) => n + FLAMES[f][2], 0));
-  return { ...newTower(), ...newer, camp: Math.max(a.camp, b.camp), best: Math.max(a.best, b.best), horde: Math.max(a.horde || 0, b.horde || 0), cleared, got, flames, supers, swag, gems };
+  return { ...newTower(), ...newer, camp: Math.max(a.camp, b.camp), best: Math.max(a.best, b.best), cleared, got, flames, supers, swag, gems };
 }
 export function mergePlayer(a, b) {
   if (!a || !b) return a || b || null;

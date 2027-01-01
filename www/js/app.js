@@ -7,6 +7,8 @@ import * as T from './tower.js';
 import { Dive, HEARTS } from './dive.js';
 import { Guard, LIVES } from './guard.js';
 import { battle } from './guard-art.js';
+import { Dash } from './dash.js';
+import { race } from './dash-art.js';
 import { boss, superBoss, play, placeOf } from './tower-art.js';
 import * as S from './sync.js';
 import { cloud } from './cloud.js';
@@ -54,7 +56,7 @@ async function sync() {
 }
 async function enter(uid) { // after signing in, or on opening the app while signed in
   const had = store.loadAccount(uid);
-  acct = { uid, seen: {}, asked: had?.asked, status: 'Saving…' }; climb = parked = null; horde = false;
+  acct = { uid, seen: {}, asked: had?.asked, status: 'Saving…' }; climb = null;
   data = { version: 1, players: had?.player ? [had.player] : [], lists: had?.lists || [], deleted: had?.deleted || {} }; player = data.players[0];
   if (player) S.stamp({ player }, acct.seen, player.tower?.at);
   const a = acct, back = player && a.asked; if (back) go('home');
@@ -67,7 +69,7 @@ async function enter(uid) { // after signing in, or on opening the app while sig
 }
 async function leave() {
   if (acct) { clearTimeout(acct.timer); if (acct.dirty && !acct.denied) await Promise.race([sync(), new Promise(r => setTimeout(r, 4000))]); clearTimeout(acct.timer); }
-  acct = null; climb = parked = null; horde = false; omen = ''; player = undefined; data = device; await cloud.signOut().catch(() => {}); go('gate');
+  acct = null; climb = null; omen = ''; player = undefined; data = device; await cloud.signOut().catch(() => {}); go('gate');
 }
 const level = p => bank.levels.find(l => l.id === p.level) || bank.levels[0];
 const gradeLists = p => [...bank.shared, ...level(p).lists]; // sound-alikes are for everyone
@@ -141,9 +143,8 @@ const pic = (p, fire) => dragon(kind(p), stageOf(spelled(p)), fire && T.FLAMES[t
 const item = r => r.colors ? dragon(kind(player), 3, false, { skin: r.id }) : `<svg viewBox="${/helm$/.test(r.id) && r.slot === 'hat' && r.id !== 'knighthelm' ? '-52 -46 144 144' : { hat: '-62 -66 124 90', face: '-48 -40 96 80', neck: '-54 -54 108 122', tail: '-44 -74 100 130', hair: '-92 -66 184 172', bag: '-44 -12 88 88' }[r.slot]}" aria-hidden="true">${r.only ? '' : r.back || ''}${r.art}</svg>`;
 const lower = r => r.name[0].toLowerCase() + r.name.slice(1), prize = r => `${r.colors ? '' : /s$/.test(r.name) ? 'some ' : 'a '}${lower(r)}`;
 const tower = p => p.tower ||= T.newTower();
-let climb = null, parked = null, horde = false, game = null; // the climb in progress, the one set aside while the other game is open, which game it is, and the running canvas
-const play1 = h => { if (horde !== h) { [climb, parked] = [parked, climb]; horde = h; } go('tower'); };
-const COURSE = { climb: ['Climb Dragon Tower', 'a climb up through', 'Keep climbing'], dive: ['Dive down Dragon Tower', 'a dive down through', 'Dive in'], guard: ['Defend Dragon Tower', 'a battle on the bridge in', 'Defend the bridge'] };
+let climb = null, game = null; // the climb in progress, and the running canvas
+const COURSE = { climb: ['Climb Dragon Tower', 'a climb up through', 'Keep climbing'], dive: ['Dive down Dragon Tower', 'a dive down through', 'Dive in'], guard: ['Defend Dragon Tower', 'a battle on the bridge in', 'Defend the bridge'], dash: ['Race through Dragon Tower', 'a race through', 'Start running'] };
 const course = p => COURSE[T.course(tower(p).cleared)];
 const bossName = p => T.BOSSES[tower(p).cleared % T.BOSSES.length];
 const meter = (n, max, label) => `<div class="meter" role="img" aria-label="${label}: ${n} of ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>`;
@@ -182,7 +183,6 @@ const screens = {
       ${scoreCard(p)}
       ${superCard(p)}
       <div><button class="go big" data-act="climb">${tower(p).best ? `${course(p)[0]}: floor ${tower(p).camp}` : 'Climb Dragon Tower'}</button></div>
-      <div><button class="go horde" data-act="horde">Hold the bridge${tower(p).horde ? `: best wave ${tower(p).horde}` : ' against the horde'}</button></div>
       <p>${due ? `${due} ${due === 1 ? 'word is' : 'words are'} ready to review.` : 'Nothing to review right now.'}${fresh ? ` ${fresh} new ${fresh === 1 ? 'word' : 'words'} waiting for you.` : ''}</p>
       <div class="row">${due ? '<button data-act="review">Review words</button>' : ''}${fresh ? '<button data-act="fresh">New words</button>' : ''}<button data-act="swag">Swag Shop</button><button data-act="den">Dragon den</button><button data-act="manage">Word lists</button><button data-act="signout">Sign out</button></div>${acct ? `<p id="sync" class="hint" role="status">${esc(acct.status)}</p>` : ''}
       <div class="week">${week.map(k => `<span class="${p.days.includes(k) ? 'on' : ''}" role="img" aria-label="${name(k)}: ${p.days.includes(k) ? 'practiced' : 'no practice'}">${name(k)[0]}</span>`).join('')}</div></div>${pic(p)}</div></section>
@@ -209,7 +209,7 @@ const screens = {
       <div class="hud"><button data-act="leave">Leave</button><div class="info"><strong id="floor"></strong><div class="fuel"><i id="fuel"></i></div><span id="gems"></span><span id="hearts"></span></div><button data-act="fuel">Get energy</button></div>
       <p id="toast" role="status"></p>
       <div class="pads" id="pads" hidden><div class="stick" id="stick" role="img" aria-label="Thumbstick: slide left or right to move"><i class="ring"><i class="knob"></i></i></div>
-        <button data-pad="fire" aria-label="Fire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 1C14 7 20 9 20 15.500A8 8 0 0 1 4 15.500C4 12 6 10 7 7C9 8 9.500 9.500 9.500 11C12 9 13 5 13 1Z"/></svg></button>
+        <button data-pad="fire" aria-label="Fire"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="flame" d="M13 1C14 7 20 9 20 15.500A8 8 0 0 1 4 15.500C4 12 6 10 7 7C9 8 9.500 9.500 9.500 11C12 9 13 5 13 1Z"/><path class="down" d="M12 21L2 11H8V3H16V11H22Z"/></svg><span id="duck"></span></button>
         <button data-pad="jump" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L22 13H16V21H8V13H2Z"/></svg><span id="move">Jump</span></button></div>
       <div class="over" id="over" hidden></div></section>`;
   },
@@ -286,12 +286,12 @@ function draw(top) {
 }
 function runTower() {
   const s = tower(player), at = i => document.getElementById(i), toast = t => { at('toast').textContent = t; clearTimeout(toast.t); toast.t = setTimeout(() => { if (at('toast')) at('toast').textContent = ''; }, 2600); };
-  if (climb && (climb.over && !climb.news.length || !horde && climb.stage !== s.cleared)) climb = null;
-  climb ||= horde ? new Guard(s, true) : new { climb: T.Tower, dive: Dive, guard: Guard }[T.course(s.cleared)](s); climb.told = '';
+  if (climb?.stage !== s.cleared) climb = null;
+  climb ||= new { climb: T.Tower, dive: Dive, guard: Guard, dash: Dash }[T.course(s.cleared)](s); climb.told = ''; climb.ready?.();
   const stage = stageOf(spelled(player));
-  at('pads').classList.toggle('solo', !!climb.guard);
-  game = (climb.guard ? battle : play)(at('sky'), climb, { art: dragon(kind(player), stage, false, player.wear), kind: kind(player), wear: player.wear, flame: T.FLAMES[s.flame][1], egg: stage === 0,
-    onFrame() { const f = climb.floor, z = placeOf(climb.guard ? climb.start + climb.now : Math.max(1, climb.dive ? Math.max(climb.map.start + 1, f) : f)); if (climb.place !== undefined && climb.place !== z) toast(`Welcome to ${T.PLACES[z]}!`.replace('to The', 'to the')); climb.place = z; at('floor').textContent = climb.guard ? climb.endless ? `Wave ${climb.now}` : `Wave ${Math.min(T.STAGE, climb.now)} of ${T.STAGE}` : `Floor ${f}`; at('fuel').style.width = `${100 * s.energy / T.MAX_ENERGY}%`; at('gems').textContent = `${s.gems} gems`; at('pads').hidden = !game?.input.touch; const b = at('move'), t = climb.on ? 'Jump' : !climb.dive && climb.flap ? 'Double jump' : 'Float'; if (b.textContent !== t) b.textContent = t; if (climb.hearts !== undefined && at('hearts').dataset.n !== `${climb.hearts}`) { at('hearts').dataset.n = climb.hearts; at('hearts').innerHTML = meter(climb.hearts, Math.max(climb.hearts, climb.guard ? LIVES : HEARTS), 'Hearts'); } },
+  at('pads').classList.toggle('solo', !!climb.guard); if (climb.dash) { at('pads').classList.add('dash'); at('duck').textContent = 'Duck'; }
+  game = (climb.guard ? battle : climb.dash ? race : play)(at('sky'), climb, { art: dragon(kind(player), stage, false, player.wear), kind: kind(player), wear: player.wear, flame: T.FLAMES[s.flame][1], egg: stage === 0,
+    onFrame() { const f = climb.floor, z = placeOf(climb.guard ? climb.start + climb.now : climb.dash ? f + 1 : Math.max(1, climb.dive ? Math.max(climb.map.start + 1, f) : f)); if (climb.place !== undefined && climb.place !== z) toast(`Welcome to ${T.PLACES[z]}!`.replace('to The', 'to the')); climb.place = z; at('floor').textContent = climb.guard ? `Wave ${Math.min(T.STAGE, climb.now)} of ${T.STAGE}` : `Floor ${f}`; at('fuel').style.width = `${100 * s.energy / T.MAX_ENERGY}%`; at('gems').textContent = `${s.gems} gems`; at('pads').hidden = !game?.input.touch; const b = at('move'), t = climb.on || climb.dash ? 'Jump' : !climb.dive && climb.flap ? 'Double jump' : 'Float'; if (b.textContent !== t) b.textContent = t; if (climb.hearts !== undefined && at('hearts').dataset.n !== `${climb.hearts}`) { at('hearts').dataset.n = climb.hearts; at('hearts').innerHTML = meter(climb.hearts, Math.max(climb.hearts, climb.guard ? LIVES : HEARTS), 'Hearts'); } },
     onEvents(list) {
       for (const e of list) {
         if (view !== 'tower') return;
@@ -299,21 +299,21 @@ function runTower() {
         if (e === 'camp') toast(`Camp reached! +${T.CAMP_BONUS} energy. You can't fall below floor ${s.camp}.`);
         if (e === 'rescue') toast('A breeze carries you back. Try a double jump, then hold to float!');
         if (e === 'gulped') toast('Chomp! Fold your wings and drop when the gulper gets close.');
-        if (e === 'again') toast(climb.guard ? 'The horde broke through! More babies came to help. Try again!' : 'Ouch! Back to the ledge to try again.');
-        if (e === 'breach') { save(); roar(false); game.pause(true); const n = climb.breach, one = n === 1; at('over').hidden = false; at('over').innerHTML = `<h2>The horde reached you!</h2><p>Spell ${one ? 'a word' : `${n} words`} right to blast it back. Miss ${one ? 'it' : 'one'} and you lose a heart.</p><button class="go big" data-act="stand">Fight back!</button>`; at('over').querySelector('button').focus(); }
-        if (e === 'over') { save(); game.pause(true); at('over').hidden = false; at('over').innerHTML = `<h2>The horde broke through!</h2><p>You held for ${climb.won} ${climb.won === 1 ? 'wave' : 'waves'}. Your best is ${s.horde || 0}.</p><div class="row"><button class="go" data-act="horde">Play again</button><button data-act="leave">Home</button></div>`; at('over').querySelector('button').focus(); }
+        if (e === 'again') toast(climb.guard ? 'The horde broke through! More babies came to help. Try again!' : climb.dash ? 'Ouch! Back to the flag to try again.' : 'Ouch! Back to the ledge to try again.');
+        if (e === 'breach') { save(); roar(false); game.pause(true); const n = climb.breach, one = n === 1; at('over').hidden = false; at('over').innerHTML = `<h2>The horde reached you!</h2><p>Spell ${one ? 'a word' : `${n} words`} right to blast it back and bring two babies home. Miss ${one ? 'it' : 'one'} and you lose a heart.</p><button class="go big" data-act="stand">Fight back!</button>`; at('over').querySelector('button').focus(); }
         if (e === 'boss') { save(); return go('bossintro'); }
         if (e === 'empty') { save(); game.pause(true); at('over').hidden = false; at('over').innerHTML = `<h2>Out of energy</h2><p>Spell ${T.FUEL_WORDS} words to keep going.</p><button class="go" data-act="fuel">Get energy</button>`; at('over').querySelector('button').focus(); }
         if (e === 'gem' || e === 'camp') save();
       }
     } });
-  if (climb.guard) { if (climb.time < 1) toast(horde ? 'How many waves can you hold? Each new best wave wins a gem!' : 'A horde is coming! Fry it before it crosses the white line.'); }
+  if (climb.guard) { if (climb.time < 1) toast('A horde is coming! Fry it before it crosses the white line.'); }
+  else if (climb.dash) toast(game.input.touch ? 'Run! Tap to jump, and hold Duck to slide under bats.' : 'Run! Space or Up to jump, Down to duck.');
   else toast(climb.dive ? 'Step off the ledge! Hold jump to float, but your wings get tired. Let go to rest them, and don\'t let the gulper catch you!' : climb.y < 1 ? game.input.touch ? 'Follow the signs! Slide your left thumb to move. Tap the flame for fire.' : 'Follow the signs! Arrows to move, F for fire.' : T.PLACES[placeOf(climb.floor + 1)]);
   if (climb.size !== undefined && stage > climb.size) { toast(`${dname(player)} ${stage === 1 ? 'hatched!' : `is now a ${STAGES[stage][1].toLowerCase()}!`}`); sfx('fanfare'); celebrate(80); }
   climb.size = stage;
 }
 const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'jump', w: 'jump', ' ': 'jump', f: 'fire', x: 'fire', ArrowDown: 'fire' };
-function pad(name, down) { if (!game || game.paused) return; if (name !== 'left' && name !== 'right') game.input.blaze = down; if (name === 'fire') { if (down) game.input.fire = true; } else if (name === 'jump') { if (down && !game.input.hold) game.input.press = true; game.input.hold = down; } else game.input[name] = down; }
+function pad(name, down) { if (!game || game.paused) return; if (name !== 'left' && name !== 'right') game.input.blaze = down; if (name === 'fire') { game.input.duck = down; if (down) game.input.fire = true; } else if (name === 'jump') { if (down && !game.input.hold) game.input.press = true; game.input.hold = down; } else game.input[name] = down; }
 function go(v) {
   if (omen && ['tower', 'home', 'done'].includes(v)) { after = v; v = 'omen'; }
   if (v === 'omen' || v === 'bossintro') roar(v === 'omen');
@@ -415,7 +415,7 @@ const acts = {
   bare: () => { player.wear = {}; shop.line = 'The natural look. A classic.'; sfx('land'); save(); restock(); },
   twirl: () => { twirl(); sfx(player.wear?.suit === 'chicken' || shop.trial === 'chicken' ? 'cluck' : 'flap'); },
   wear: i => { const r = reward(i); if (!outfits(player).includes(r)) return; player.wear = player.wear?.[r.slot] === i ? { ...player.wear, [r.slot]: '' } : putOn(player.wear, [r]); sfx('gem'); save(); draw(); },
-  climb: () => play1(false), horde: () => play1(true), leave: () => { save(); go('home'); },
+  climb: () => go('tower'), leave: () => { save(); go('home'); },
   fuel: () => { save(); const words = towerWords(player, T.FUEL_WORDS); begin(words, 'fuel', { tricky: words.filter(x => T.isTricky(x.w, player.progress[E.id(x.w)])).map(x => E.id(x.w)) }); },
   stand: () => { const words = towerWords(player, climb.breach); begin(words, 'fuel', { stand: true, tricky: words.filter(x => T.isTricky(x.w, player.progress[E.id(x.w)])).map(x => E.id(x.w)) }); },
   fight: () => { const n = tower(player).cleared, h = T.bossHearts(n), words = towerWords(player, h + 2, true); begin(words, 'boss', { boss: n, hearts: h, max: h, shield: T.SHIELDS, tricky: words.filter(x => T.isTricky(x.w, player.progress[E.id(x.w)])).map(x => E.id(x.w)) }); },
@@ -481,6 +481,8 @@ for (const [type, down] of [['pointerdown', true], ['pointerup', false], ['point
   const b = e.target.closest?.('[data-pad]'); if (!b) return;
   if (down) { e.preventDefault(); b.setPointerCapture(e.pointerId); if (game) game.input.touch = true; } pad(b.dataset.pad, down);
 });
+// On a run, a tap anywhere jumps.
+for (const [type, down] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) app.addEventListener(type, e => { if (view === 'tower' && climb?.dash && e.target.id === 'sky') pad('jump', down); });
 // Never zoom. iPads ignore the viewport setting, so pinches and double taps are refused here and by touch-action in the CSS.
 for (const type of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(type, e => e.preventDefault(), { passive: false });
 document.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });

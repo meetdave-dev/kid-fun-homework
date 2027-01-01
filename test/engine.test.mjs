@@ -160,32 +160,29 @@ test('the swag shop: every piece is sound, costs come off once, and purchases su
 });
 
 import { Guard, wave, LIVES } from '../www/js/guard.js';
-const hold = (cleared, endless, aim) => { // plays a bridge battle the way a fairly quick kid might: looks twice a second or so, and is a bit off
-  const s = { ...T.newTower(), cleared, camp: cleared * 10, best: cleared * 10, energy: 60 }, t = new Guard(s, endless), n = { again: 0, boss: 0, over: 0 }; let i = 0, used = 0, to = 0;
-  for (; !n.boss && !n.over && n.again < 3 && i < 120 * 900; i++) {
+const hold = (cleared, aim) => { // plays a bridge battle the way a fairly quick kid might: looks twice a second or so, and is a bit off
+  const s = { ...T.newTower(), cleared, camp: cleared * 10, best: cleared * 10, energy: 60 }, t = new Guard(s), n = { again: 0, boss: 0, lost: 0 }; let i = 0, used = 0, to = 0;
+  for (; !n.boss && n.again < 3 && i < 120 * 900; i++) {
     if (i % 45 === 0) to = aim(t) + Math.sin(i) * 45;
     const was = s.energy, ev = t.step(1 / 120, { left: to < t.x - 8, right: to > t.x + 8, blaze: aim !== idle && i % 480 < 400 }); used += Math.max(0, was - s.energy); if (s.energy <= 0) s.energy = 36;
     for (const e of ev) if (e in n) n[e]++;
     if (t.breach) { n.words = (n.words || 0) + t.breach; t.rescue((n.words * 7) % 10 < 6); } // spells about six in ten stands right
   }
-  return { ...n, won: t.won, crew: t.crew, secs: Math.round(i / 120), used: Math.round(used), camp: s.camp, horde: s.horde, gems: s.gems, got: s.got };
+  return { ...n, won: t.won, crew: t.crew, secs: Math.round(i / 120), used: Math.round(used), camp: s.camp, gems: s.gems, got: s.got };
 };
 const idle = () => 0, first = l => l.slice().sort((a, b) => a.z - b.z)[0];
 const both = t => { const f = first(t.foes), b = first(t.barrels); return b && b.z < 850 && (!f || f.z > 520) ? 100 : f ? f.x : -90; };
-test('the bridge can be held at every stage, costs about a tank, and doing nothing loses', () => {
-  for (const cleared of [2, 5, 8, 11, 20, 41]) { const r = hold(cleared, false, both); console.log(`# bridge ${cleared}: ${JSON.stringify({ ...r, got: r.got.length })}`); assert(r.boss && r.again <= 1, `bridge ${cleared}`); assert.equal(r.camp, (cleared + 1) * 10); assert(r.used < 100); }
-  assert.equal(hold(2, false, idle).again, 3);
-});
-test('the endless bridge ends, keeps the best wave and pays each new best once', () => {
-  const r = hold(0, true, both); console.log(`# endless: ${r.won} waves in ${r.secs}s`); assert(r.over && r.won >= 8 && r.won < 60); assert.equal(r.horde, r.won); assert.equal(r.gems, r.got.length); assert.equal(r.camp, 0);
-  assert(hold(0, true, t => first(t.foes)?.x ?? -90).won < r.won, 'barrels matter');
-  assert.deepEqual(wave(20, 3), wave(20, 3));
+test('the bridge can be held at every stage, costs about a tank, gives a fight, and doing nothing loses', () => {
+  let words = 0; const all = [2, 6, 10, 14, 22, 42];
+  for (const cleared of all) { const r = hold(cleared, both); words += r.words || 0; console.log(`# bridge ${cleared}: ${JSON.stringify({ ...r, got: r.got.length })}`); assert(r.boss && r.again <= 1, `bridge ${cleared}`); assert.equal(r.camp, (cleared + 1) * 10); assert(r.used < 120); }
+  assert(hold(2, both).words >= 3, 'even the first bridge breaks through a few times'); assert(words / all.length < 15, 'but it is not a wall');
+  assert.equal(hold(2, idle).again, 3); assert.deepEqual(wave(20, 3), wave(20, 3));
 });
 test('when the horde reaches her, the battle waits, and perfect spelling blasts it back', () => {
-  const s = { ...T.newTower(), energy: 60 }, t = new Guard(s, true); t.step(1 / 120, {}); t.rest = 0; t.busy = true;
+  const s = { ...T.newTower(), cleared: 2, camp: 20, best: 20, energy: 60 }, t = new Guard(s); t.step(1 / 120, {}); t.rest = 0; t.busy = true; t.crew = 0;
   const foe = (type, z, hp) => ({ type, x: 0, z, hp, max: hp, speed: 90, r: 24, step: 0 }); t.foes = [foe('grunt', .1, 1), foe('grunt', 200, 9), foe('giant', 300, 80), foe('grunt', 900, 2)];
   assert(t.step(1 / 120, {}).includes('breach')); assert.equal(t.breach, 1); const z = t.foes[0].z; t.step(1, {}); assert.equal(t.foes[0].z, z);
-  t.rescue(true); assert.equal(t.hearts, LIVES); assert.deepEqual(t.foes.map(f => [f.type, f.hp]), [['giant', 55], ['grunt', 2]]); assert(t.step(1 / 120, {}).includes('boom'));
+  t.crew = 0; t.rescue(true); assert.equal(t.crew, 2); t.crew = 0; assert.equal(t.hearts, LIVES); assert.deepEqual(t.foes.map(f => [f.type, f.hp]), [['giant', 55], ['grunt', 2]]); assert(t.step(1 / 120, {}).includes('boom'));
   t.safe = 0; t.foes = [foe('giant', .1, 60)]; t.step(1 / 120, {}); assert.equal(t.breach, 2); t.rescue(false); assert.equal(t.hearts, LIVES - 1); assert.equal(t.foes[0].z, 700);
 });
 test('a run out of energy on the bridge waits for spelling, and a full loss keeps the camp', () => {
@@ -194,3 +191,26 @@ test('a run out of energy on the bridge waits for spelling, and a full loss keep
   let again = false; const asked = []; for (let i = 0; i < 12000 && !again; i++) { again = t.step(1 / 120, {}).includes('again'); if (t.breach) { asked.push(t.breach); t.rescue(false); } } assert(again); assert.deepEqual(asked, [1, 2, 3]); assert.equal(t.now, 6); assert.equal(t.hearts, LIVES); assert.equal(s.camp, 25);
   const done = new Guard({ ...T.newTower(), cleared: 2, camp: 30, best: 30 }); assert.deepEqual(done.step(1 / 120, {}), ['boss']);
 });
+
+import { Dash, track, AIR, HEARTS as RUN_HEARTS } from '../www/js/dash.js';
+const run = (cleared, late, pilot) => { // plays one run, jumping up to `late` seconds early or late
+  const s = { ...T.newTower(), cleared, camp: cleared * 10, best: cleared * 10, energy: 60 }, t = new Dash(s), n = { bump: 0, again: 0, boss: 0 }, r = T.rng(5); let i = 0, used = 0, held = 0, last, off = 0;
+  for (; !n.boss && n.again < 3 && i < 120 * 300; i++) {
+    const o = t.map.things.find(o => t.at(o) + o.w / 2 + 20 > t.x); if (o !== last) { last = o; off = (r() * 2 - 1) * late; }
+    const d = o ? (t.at(o) - t.x) / (t.speed + (o.type === 'ball' ? 130 : 0)) : 9, press = !!o && o.type !== 'high' && t.on && d < AIR / 2 + off; if (press) held = 60;
+    const was = s.energy, ev = t.step(1 / 120, pilot || { press, hold: held-- > 0, duck: o?.type === 'high' && d < .35 }); used += Math.max(0, was - s.energy); if (s.energy <= 0) s.energy = 36;
+    for (const e of ev) if (e in n) n[e]++;
+  }
+  return { ...n, secs: Math.round(i / 120), used: Math.round(used), camp: s.camp, lock: t.lock };
+};
+test('every run can be finished, even with sloppy jumps, and standing still or only jumping loses', () => {
+  for (const cleared of [3, 7, 11, 15, 19, 43]) { const r = run(cleared, .12); console.log(`# run ${cleared}: ${JSON.stringify(r)}`); assert(r.boss && r.again === 0 && r.bump <= 1, `run ${cleared}`); assert.equal(r.camp, r.lock); assert(r.used < 60); assert.deepEqual(new Set(track(cleared).things.map(o => o.type)).has('high'), true); }
+  assert.equal(run(3, 0, {}).again, 3); assert.equal(run(3, 0, { press: true, hold: true }).again, 3);
+});
+test('a run waits when energy is gone, goes back to the flag after three hits, and never pays a gem twice', () => {
+  const s = { ...T.newTower(), cleared: 3, camp: 35, best: 35, energy: 0 }, t = new Dash(s), x = t.x; let empty = 0; for (let i = 0; i < 300; i++) if (t.step(1 / 120, {}).includes('empty')) empty++;
+  assert.equal(empty, 1); assert.equal(t.x, x); s.energy = 60; t.ready(); let hits = 0, again = false; for (let i = 0; i < 9000 && !again; i++) { const ev = t.step(1 / 120, {}); hits += ev.includes('bump'); again = ev.includes('again'); }
+  assert(again); assert.equal(hits, RUN_HEARTS); assert.equal(t.x, x); assert.equal(s.camp, 35); const ids = Array.from({ length: 40 }, (_, i) => track(i).gems.map(g => g.id)).flat(); assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(new Dash({ ...T.newTower(), cleared: 3, camp: 40, best: 40 }).step(1 / 120, {}), ['boss']);
+});
+test('climbs, dives, bridges and runs come up equally often', () => { const n = {}; for (let i = 0; i < 40; i++) n[T.course(i)] = (n[T.course(i)] || 0) + 1; assert.deepEqual(n, { climb: 10, dive: 10, guard: 10, dash: 10 }); });

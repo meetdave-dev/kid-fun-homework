@@ -10,8 +10,9 @@ Spelling practice for iPad. Plain HTML, CSS and JavaScript with no build step.
 - Swag Shop: items, prices and costumes are in `www/js/swag.js`, suits that dress the whole dragon (`slot: 'suit'`) too, the tent and shopkeeper in `shop-art.js`. Gems are recalculated from floors, bosses, words and purchases when devices sync.
 - `www/js/dragon.js`: dragon art and growth stages.
 - `www/js/tower.js`: Dragon Tower rules and physics. `www/js/tower-art.js`: how it is drawn, and the bosses.
-- `www/js/dive.js`, `www/js/dive-art.js`: the second of every three stages is a dive down to the boss.
-- `www/js/guard.js`, `www/js/guard-art.js`: the bridge battles. Stages go climb, dive, bridge (`course` in `tower.js`), and "Hold the bridge" on the home screen is the same game without an end.
+- `www/js/dive.js`, `www/js/dive-art.js`: the second of every four stages is a dive down to the boss.
+- `www/js/guard.js`, `www/js/guard-art.js`: the bridge battles, the third of every four stages.
+- `www/js/dash.js`, `www/js/dash-art.js`: the runs, the last of every four stages. Jump over what is on the ground, duck under bats. Stages go climb, dive, bridge, run (`course` in `tower.js`).
 - `www/js/platform.js`: speech and storage. The only device-specific code.
 
 ## Voice
