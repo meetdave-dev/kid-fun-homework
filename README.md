@@ -7,7 +7,7 @@ Spelling practice for iPad. Plain HTML, CSS and JavaScript with no build step.
 - Game rounds: `mixRound` in `engine.js` fills at least 60% of each round with words the player has never tried, while any are left.
 - `www/js/wardrobe.js`: hats, clothes and skins, one for each boss beaten. Add more at the end of the list.
 - Super boss: wakes when 40 words in a week (from Monday) have raised the score. `WEEK_GOAL` in `tower.js`, art in `superBoss` in `tower-art.js`.
-- Swag Shop: items, prices and costumes are in `www/js/swag.js`, suits that dress the whole dragon (`slot: 'suit'`) too, the tent and shopkeeper in `shop-art.js`. Gems are recalculated from floors, bosses, words and purchases when devices sync.
+- Swag Shop: items, prices and costumes are in `www/js/swag.js`, suits that dress the whole dragon (`slot: 'suit'`, with `see` for how visible she is in the invisibility cloak) too, the tent and shopkeeper in `shop-art.js`. Gems are recalculated from floors, bosses, words and purchases when devices sync.
 - `www/js/dragon.js`: dragon art and growth stages.
 - `www/js/tower.js`: Dragon Tower rules and physics. `www/js/tower-art.js`: how it is drawn, and the bosses.
 - `www/js/dive.js`, `www/js/dive-art.js`: the second of every four stages is a dive down to the boss.

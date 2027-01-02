@@ -1,6 +1,6 @@
 // Draws the bridge battles: the road, the hordes, the barrels, and the dragon and her babies seen from behind.
 import { KINDS } from './dragon.js';
-import { palette, dress, behind } from './wardrobe.js';
+import { palette, dress, behind, veil, glint } from './wardrobe.js';
 import { HALF, FAR, SEATS } from './guard.js';
 import { paint, scene, placeOf, THEMES } from './tower-art.js';
 const ink = '#2b0d16', both = a => `${a}<g transform="translate(200 0) scale(-1 1)">${a}</g>`, out = `stroke="${ink}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"`;
@@ -8,7 +8,7 @@ const ink = '#2b0d16', both = a => `${a}<g transform="translate(200 0) scale(-1 
 export function back(kind, down, wear) {
   const [, , c, d, b, w] = palette(KINDS.find(k => k[0] === kind) || KINDS[0], wear);
   const wing = down ? 'M84 84Q50 70 8 104Q12 122 8 140Q28 124 40 134Q50 116 64 124Q72 108 88 108Z' : 'M84 84Q56 24 6 18Q18 42 12 64Q34 56 42 74Q56 66 66 84Q76 88 86 104Z', bone = down ? 'M84 88Q50 74 8 104M70 84L40 132M78 88L64 122' : 'M84 86Q56 28 6 18M62 48L42 72M74 66L66 82';
-  return `<svg viewBox="0 0 200 160">${both(`<path d="${wing}" fill="${w}" ${out}/><path d="${bone}" fill="none" stroke="${d}" stroke-width="5" stroke-linecap="round"/>`)}
+  return veil(wear, `<svg viewBox="0 0 200 160">${both(`<path d="${wing}" fill="${w}" ${out}/><path d="${bone}" fill="none" stroke="${d}" stroke-width="5" stroke-linecap="round"/>`)}
   ${behind(wear, { hair: [100, 34, .62, 0], neck: [100, 66, .5, 0] })}
   ${both(`<path d="M84 124Q66 122 66 140Q74 148 88 142Z" fill="${d}" ${out}/>`)}
   <path d="M100 62Q134 66 134 104Q132 138 100 140Q68 138 66 104Q66 66 100 62Z" fill="${c}" ${out}/>
@@ -16,7 +16,7 @@ export function back(kind, down, wear) {
   <path d="M100 18Q130 20 128 46Q124 70 100 72Q76 70 72 46Q70 20 100 18Z" fill="${c}" ${out}/>
   <path d="M100 24l8 16h-16ZM100 46l9 17h-18ZM100 72l10 19h-20ZM100 96l9 17h-18Z" fill="${b}" stroke="${d}" stroke-width="2"/>
   <path d="M90 118Q94 142 124 148Q148 152 156 138L150 134L172 126L170 148L162 144Q150 164 120 160Q84 156 82 122Z" fill="${d}" ${out}/>
-  ${dress(wear, { neck: [100, 68, .5, 0], hair: [100, 22, .6, 0], hat: [100, 22, .62, 0], bag: [134, 104, .45, 0], rump: [100, 126, .8, 0], body: [106, 98, .5, 0] })}</svg>`;
+  ${dress(wear, { neck: [100, 68, .5, 0], hair: [100, 22, .6, 0], hat: [100, 22, .62, 0], bag: [134, 104, .45, 0], rump: [100, 126, .8, 0], body: [106, 98, .5, 0] })}</svg>`, glint(100, 46, .9));
 }
 // Grumbles walking toward you, 120 by 140. Feet swap to march.
 const foot = (x, y, c) => `<ellipse cx="${x}" cy="${y}" rx="15" ry="9" fill="${c}" ${out}/>`;

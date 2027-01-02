@@ -19,6 +19,12 @@ const H = (id, name, cost, art, back = '') => ({ ...S('', 'hair', id, name, cost
 // A suit is one item that dresses the whole dragon. Each part goes on the spot with the same name.
 const quill = (x, y, turn, c, k = 1) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${k})">${p('M0 6Q-19 -18 -9 -46Q0 -62 11 -46Q19 -18 0 6Z', c)}${l('M0 0V-36', '#d9b98a', 3)}</g>`;
 const fluff = (x, y) => l(`M${x - 11} ${y}Q${x} ${y + 15} ${x + 11} ${y}`, '#d3b98d', 4);
+// `see` is how well the wearer can be seen, from 0 to 1. A suit without colors keeps the dragon's own.
+const CLOAK = {
+  id: 'cloak', slot: 'suit', name: 'Invisibility cloak', cost: 50, see: .17, parts: {
+    body: p('M96 -118Q40 -96 -6 -40Q-58 10 -70 52Q-30 40 -8 54Q20 40 44 54Q70 30 92 -20Q112 -70 96 -118Z', '#5a4fc0') + star(-20, 10, 9, '#fff6b0') + star(34, -40, 8, '#fff6b0') + star(36, 20, 7, '#fff6b0'),
+    neck: p('M-34 -12Q0 6 34 -12Q40 4 30 14Q0 26 -30 14Q-40 4 -34 -12Z', '#5a4fc0') + star(0, 10, 10, '#ffe14d'),
+    hat: p('M-46 46Q-58 -20 -14 -42Q22 -52 38 -12Q10 -22 -6 4Q-16 24 -12 50Z', '#5a4fc0') + star(-22, -4, 7, '#fff6b0') } };
 const CHICKEN = {
   id: 'chicken', slot: 'suit', name: 'Chicken costume', cost: 30, colors: ['#fff6e3', '#e2c99d', '#ffe3a3', '#fffdf6'], parts: {
     hat: p('M-27 5Q-42 -12 -29 -23Q-20 -29 -14 -19Q-17 -42 -2 -44Q12 -44 11 -22Q20 -37 31 -28Q41 -16 26 5Q0 11 -27 5Z', '#e8352f') + l('M-24 -14Q-21 -19 -17 -15M-4 -32Q0 -36 4 -31', '#ff8d80', 4),
@@ -29,7 +35,7 @@ const CHICKEN = {
     body: [[-34, -20], [-8, -24], [18, -18], [-46, 4], [-20, 2], [6, 2], [-34, 26], [-8, 26]].map(q => fluff(...q)).join(''),
     feet: [-27, 27].map(x => l(`M${x} -14V2M${x} 2L${x - 17} 10M${x} 2L${x + 2} 13M${x} 2L${x + 20} 9`, ink, 12) + l(`M${x} -14V2M${x} 2L${x - 17} 10M${x} 2L${x + 2} 13M${x} 2L${x + 20} 9`, '#ffb01f', 6.5)).join('') } };
 export const SHOP = [
-  CHICKEN,
+  CHICKEN, CLOAK,
   // Scarves
   S('', 'neck', 'rainbowscarf', 'Rainbow scarf', 10, scarf('#e8452f', '#7a3fd0', l('M-21 -5L-22 13', '#ff9d35', 7) + l('M-10 -2L-11 16', '#ffe14d', 7) + l('M2 -1V17', '#4dbb55', 7) + l('M13 -2L14 15', '#3f8fc8', 7) + l('M24 -5L25 12', '#7a3fd0', 7), l('M1 24L18 18', '#ff9d35', 6) + l('M5 33L22 27', '#ffe14d', 6) + l('M8 42L26 36', '#4dbb55', 6) + l('M11 51L29 45', '#3f8fc8', 6))),
   S('', 'neck', 'starscarf', 'Starry night scarf', 12, scarf('#28356e', '#1d2550', star(-18, 4, 6, '#ffe14d') + star(1, 8, 6, '#ffe14d') + star(20, 3, 6, '#ffe14d'), star(11, 30, 7, '#ffe14d') + star(18, 45, 6, '#fff1dc') + fringe('#ffe14d'))),

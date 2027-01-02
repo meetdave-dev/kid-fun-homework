@@ -41,6 +41,10 @@ export const SLOTS = ['hat', 'hair', 'face', 'neck', 'bag', 'tail', 'skin', 'sui
 export const owned = (cleared, supers = 0, swag = []) => [...REWARDS.slice(0, cleared), ...SUPER.slice(0, supers), ...SHOP.filter(r => swag.includes(r.id))];
 export const reward = id => [...REWARDS, ...SUPER, ...SHOP].find(r => r.id === id);
 export const palette = (kind, wear) => { const c = (reward(wear?.suit) || reward(wear?.skin))?.colors; return c ? [kind[0], kind[1], ...c] : kind; };
+// The invisibility cloak: how well she can be seen, and a faded copy of any picture of her. `over` stays bright on top.
+export const seen = wear => reward(wear?.suit)?.see ?? 1;
+export const glint = (x, y, k) => `<path d="M0 -12L3 -3L12 0L3 3L0 12L-3 3L-12 0L-3 -3Z" transform="translate(${x} ${y}) scale(${k})" fill="#fff" stroke="#5a4fc0" stroke-width="1.5"/>`;
+export const veil = (wear, svg, over = '') => seen(wear) === 1 ? svg : svg.replace(/^(<svg[^>]*>)([^]*)<\/svg>$/, (_, open, inside) => `${open}<g opacity="${seen(wear)}">${inside}</g>${over}</svg>`);
 // spots: where each piece goes on this picture, as [x, y, scale, turn]
 const put = (art, [x, y, k, t]) => `<g transform="translate(${x} ${y}) rotate(${t}) scale(${k})">${art}</g>`;
 // A suit covers everything but a bag. It can also use spots that other clothes don't: body, feet, eye, beak and rump.

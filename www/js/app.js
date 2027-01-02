@@ -92,7 +92,7 @@ const TABS = [['sets', 'Costumes'], ['hat', 'Hats'], ['hair', 'Hair'], ['face', 
 const HELLO = ['Welcome in! I promise not to eat the scarves.', 'Darling! Those scales! Let\'s find you a hat.', 'Four hands, six pockets, one tailor. What are we wearing?', 'Try on anything. Mirrors are free!'];
 const OOH = ['Oh, that is SO you.', 'I got goosebumps. Moth bumps.', 'Give us a twirl! Tap your dragon.', 'The bosses will be jealous.', 'Stylish AND fireproof.', 'I stitched that one with all four hands.', 'Yes. Yes! YES!', 'Hmm... bold. I love it.'];
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const line = id => id === 'chicken' ? pick(['Bawk bawk! Nobody will ever suspect a dragon.', 'The bosses will laugh. That is when you strike.', 'Please do not lay eggs in my shop.']) : pick(OOH);
+const line = id => id === 'chicken' ? pick(['Bawk bawk! Nobody will ever suspect a dragon.', 'The bosses will laugh. That is when you strike.', 'Please do not lay eggs in my shop.']) : id === 'cloak' ? pick(['Where did you go? I JUST had you!', 'Ta-da! Nobody is wearing it better. I think.', 'Careful. I lost a whole rack of these.']) : pick(OOH);
 const setOf = id => id.startsWith('set:') && SETS.find(s => s.id === id.slice(4));
 const pieces = id => !id ? [] : setOf(id)?.items || [reward(id)];
 const wearing = (p, id) => putOn(p.wear, pieces(id));
@@ -410,7 +410,7 @@ const acts = {
   },
   buy: () => {
     const need = missing(player, shop.trial), cost = price(need), s = tower(player); if (!need.length || need.some(r => !r.cost) || s.gems < cost) return;
-    s.gems -= cost; s.swag = [...(s.swag || []), ...need.map(r => r.id)]; player.wear = wearing(player, shop.trial); shop.line = setOf(shop.trial) || shop.trial === 'chicken' ? 'The WHOLE costume! I may cry on the fabric.' : 'Sold! It looks better on you than on the rack.'; shop.trial = ''; save(); restock(); sfx('fanfare'); celebrate(50); twirl();
+    s.gems -= cost; s.swag = [...(s.swag || []), ...need.map(r => r.id)]; player.wear = wearing(player, shop.trial); shop.line = shop.trial === 'cloak' ? 'Sold! To the... is anyone there?' : setOf(shop.trial) || shop.trial === 'chicken' ? 'The WHOLE costume! I may cry on the fabric.' : 'Sold! It looks better on you than on the rack.'; shop.trial = ''; save(); restock(); sfx('fanfare'); celebrate(50); twirl();
   },
   bare: () => { player.wear = {}; shop.line = 'The natural look. A classic.'; sfx('land'); save(); restock(); },
   twirl: () => { twirl(); sfx(player.wear?.suit === 'chicken' || shop.trial === 'chicken' ? 'cluck' : 'flap'); },

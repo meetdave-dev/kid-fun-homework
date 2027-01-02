@@ -1,6 +1,6 @@
 // Draws the run: the world sliding by, the things in the way, and the dragon galloping.
 import { KINDS } from './dragon.js';
-import { palette } from './wardrobe.js';
+import { palette, seen } from './wardrobe.js';
 import { LEG } from './dash.js';
 import { paint, scene, placeOf, flyer, THEMES } from './tower-art.js';
 const ink = '#2b0d16', out = `stroke="${ink}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"`;
@@ -46,8 +46,8 @@ export function race(canvas, t, { art, kind, wear, egg, onEvents, onFrame }) {
     g.save(); g.translate(X(t.x), Y(t.y + hop)); if (t.duck) g.scale(1.14, .55);
     if (!t.on && !egg) { if (leap.ready) { if (!calm) g.rotate(Math.max(-.3, Math.min(.3, -t.vy / 2200))); const w = 142 * k; g.drawImage(leap, -w * .55, -w * .46, w, w / 2); } }
     else if (sit.ready) {
-      if (run && !egg) for (const [x, off] of [[-20, 0], [18, 2.4], [-8, 3.1], [27, 5.4]]) { const a = Math.sin(beat + off), lift = Math.max(0, Math.cos(beat + off)) * 7; for (const [c, w] of [[ink, 12], [off > 2.5 ? dark : skin, 7]]) { g.strokeStyle = c; g.lineWidth = w * k; g.lineCap = 'round'; g.beginPath(); g.moveTo(x * k, -20 * k); g.lineTo((x + a * 13) * k, (hop - 4 - lift) * k); g.stroke(); } }
-      const h = (egg ? 64 : 92) * k, w = h * 1.6; if (egg && !calm && (run || !t.on)) g.rotate(Math.sin(beat * .7) * .16); else if (run) g.rotate(Math.sin(beat) * .045);
+      if (run && !egg) for (const [x, off] of [[-20, 0], [18, 2.4], [-8, 3.1], [27, 5.4]]) { g.globalAlpha = (blink ? .4 : 1) * seen(wear) ** 1.4; const a = Math.sin(beat + off), lift = Math.max(0, Math.cos(beat + off)) * 7; for (const [c, w] of [[ink, 12], [off > 2.5 ? dark : skin, 7]]) { g.strokeStyle = c; g.lineWidth = w * k; g.lineCap = 'round'; g.beginPath(); g.moveTo(x * k, -20 * k); g.lineTo((x + a * 13) * k, (hop - 4 - lift) * k); g.stroke(); } }
+      g.globalAlpha = blink ? .4 : 1; const h = (egg ? 64 : 92) * k, w = h * 1.6; if (egg && !calm && (run || !t.on)) g.rotate(Math.sin(beat * .7) * .16); else if (run) g.rotate(Math.sin(beat) * .045);
       g.drawImage(sit, -w * (egg ? .5 : .43), -h * (run && !egg ? 1.02 : .95), w, h);
     }
     g.restore(); g.globalAlpha = 1;
